@@ -4,6 +4,7 @@ import pytest
 
 from prompttest.errors import SuiteLoadError
 from prompttest.loader import discover_suite_files, load_suite
+from prompttest.runner import run_suites
 
 
 def _write(path: Path, content: str) -> Path:
@@ -94,3 +95,195 @@ def test_discover_skips_venv_and_finds_named_files(tmp_path: Path):
 def test_missing_path_raises(tmp_path: Path):
     with pytest.raises(SuiteLoadError, match="does not exist"):
         discover_suite_files([tmp_path / "missing"])
+
+
+def test_loads_jsonl_rows_relative_to_suite_and_interpolates_expectations(
+    tmp_path: Path,
+):
+    _write(
+        tmp_path / "data" / "cases.jsonl",
+        '{"word": "welcome", "response": "Welcome, Ada!"}\n'
+        '{"word": "goodbye", "response": "Goodbye, Ada!"}\n',
+    )
+    suite_path = _write(
+        tmp_path / "suites" / "tests.yaml",
+        """prompt: "Say {{word}} to {{person}}"
+cases:
+  - from: ../data/cases.jsonl
+    name: "greeting-{row}-{word}"
+    vars:
+      person: Ada
+    expect:
+      - contains: "{{word}}"
+      - json_has:
+          greeting: "{{word}}"
+      - contains_any:
+          - "{{word}}"
+          - "{{person}}"
+""",
+    )
+
+    suite = load_suite(suite_path)
+
+    assert [case.name for case in suite.cases] == [
+        "greeting-1-welcome",
+        "greeting-2-goodbye",
+    ]
+    assert suite.cases[0].vars == {
+        "word": "welcome",
+        "response": "Welcome, Ada!",
+        "person": "Ada",
+    }
+    assert suite.cases[0].response == "Welcome, Ada!"
+    assert suite.cases[0].expect == [
+        {"contains": "welcome"},
+        {"json_has": {"greeting": "welcome"}},
+        {"contains_any": ["welcome", "Ada"]},
+    ]
+
+
+def test_loads_csv_rows_and_uses_row_name_and_response(tmp_path: Path):
+    _write(
+        tmp_path / "cases.csv",
+        "name,city,response\nparis,Paris,Hello Paris\nrome,Rome,Hello Rome\n",
+    )
+    path = _write(
+        tmp_path / "tests.yaml",
+        """prompt: "Greet {{city}}"
+cases:
+  - from: cases.csv
+    name: "ignored-{row}"
+    expect:
+      - equals: "Hello {{city}}"
+""",
+    )
+
+    suite = load_suite(path)
+
+    assert [case.name for case in suite.cases] == ["paris", "rome"]
+    assert [case.vars["city"] for case in suite.cases] == ["Paris", "Rome"]
+    assert [case.response for case in suite.cases] == ["Hello Paris", "Hello Rome"]
+    assert [case.expect for case in suite.cases] == [
+        [{"equals": "Hello Paris"}],
+        [{"equals": "Hello Rome"}],
+    ]
+
+
+def test_external_row_responses_run_as_mock_fixtures(tmp_path: Path):
+    _write(tmp_path / "cases.jsonl", '{"value": "alpha", "response": "alpha"}\n')
+    path = _write(
+        tmp_path / "tests.yaml",
+        """prompt: "Return {{value}}"
+cases:
+  - from: cases.jsonl
+    name: "case-{row}"
+    expect:
+      - equals: "{{value}}"
+""",
+    )
+
+    result = run_suites([load_suite(path)])
+
+    assert result.exit_code == 0
+    assert result.results[0].output == "alpha"
+
+
+def test_missing_external_cases_file_raises(tmp_path: Path):
+    path = _write(
+        tmp_path / "tests.yaml",
+        """prompt: hi
+cases:
+  - from: missing.jsonl
+    name: case-{row}
+    expect:
+      - contains: hi
+""",
+    )
+
+    with pytest.raises(SuiteLoadError, match="external cases file not found"):
+        load_suite(path)
+
+
+def test_malformed_jsonl_raises_with_line_number(tmp_path: Path):
+    _write(tmp_path / "cases.jsonl", '{"valid": 1}\nnot-json\n')
+    path = _write(
+        tmp_path / "tests.yaml",
+        """prompt: hi
+cases:
+  - from: cases.jsonl
+    name: case-{row}
+    expect:
+      - contains: hi
+""",
+    )
+
+    with pytest.raises(SuiteLoadError, match=r"cases\.jsonl:2: invalid JSON"):
+        load_suite(path)
+
+
+def test_jsonl_rows_must_be_objects(tmp_path: Path):
+    _write(tmp_path / "cases.jsonl", '["not", "an", "object"]\n')
+    path = _write(
+        tmp_path / "tests.yaml",
+        """prompt: hi
+cases:
+  - from: cases.jsonl
+    name: case-{row}
+    expect:
+      - contains: hi
+""",
+    )
+
+    with pytest.raises(SuiteLoadError, match="each JSONL row must be an object"):
+        load_suite(path)
+
+
+@pytest.mark.parametrize(
+    "csv_data, message",
+    [
+        ("", "valid column headers"),
+        ("value,value\\na,b\\n", "duplicate column headers"),
+        ("value,extra\\na\\n", "missing values in CSV row"),
+        ("value\\n\"unterminated\\n", "Cannot read external cases file"),
+    ],
+)
+def test_invalid_csv_raises_suite_load_error(
+    tmp_path: Path, csv_data: str, message: str
+):
+    _write(tmp_path / "cases.csv", csv_data.replace("\\n", "\n"))
+    path = _write(
+        tmp_path / "tests.yaml",
+        """prompt: hi
+cases:
+  - from: cases.csv
+    name: case-{row}
+    expect:
+      - contains: hi
+""",
+    )
+
+    with pytest.raises(SuiteLoadError, match=message):
+        load_suite(path)
+
+
+@pytest.mark.parametrize(
+    "filename, content",
+    [("cases.jsonl", "\n  \n"), ("cases.csv", "name,value\n")],
+)
+def test_empty_external_dataset_raises(
+    tmp_path: Path, filename: str, content: str
+):
+    _write(tmp_path / filename, content)
+    path = _write(
+        tmp_path / "tests.yaml",
+        f"""prompt: hi
+cases:
+  - from: {filename}
+    name: case-{{row}}
+    expect:
+      - contains: hi
+""",
+    )
+
+    with pytest.raises(SuiteLoadError, match="contains no rows"):
+        load_suite(path)

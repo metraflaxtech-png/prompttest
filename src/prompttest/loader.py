@@ -250,7 +250,7 @@ def _load_external_rows(source: Path, suite_path: Path) -> list[dict[str, Any]]:
 
         elif source.suffix.lower() == ".csv":
             with source.open(encoding="utf-8", newline="") as file:
-                reader = csv.DictReader(file)
+                reader = csv.DictReader(file, strict=True)
 
                 if not reader.fieldnames or any(
                     not field or not field.strip() for field in reader.fieldnames
@@ -281,7 +281,7 @@ def _load_external_rows(source: Path, suite_path: Path) -> list[dict[str, Any]]:
                 f"{suite_path}: unsupported external cases format: {source.suffix}"
             )
 
-    except (OSError, csv.Error) as exc:
+    except (OSError, UnicodeError, csv.Error) as exc:
         raise SuiteLoadError(
             f"Cannot read external cases file {source}: {exc}"
         ) from exc
@@ -303,7 +303,7 @@ def _expand_case_name(
 
     try:
         name = pattern.format_map(values)
-    except (KeyError, ValueError) as exc:
+    except (AttributeError, IndexError, KeyError, TypeError, ValueError) as exc:
         raise SuiteLoadError(
             f"{suite_path}: cannot expand case name {pattern!r}: {exc}"
         ) from exc
@@ -330,11 +330,10 @@ def _load_cases(raw: Any, path: Path) -> list[Case]:
         if not isinstance(item, dict):
             raise SuiteLoadError(f"{loc} must be a mapping")
 
-        source_value = item.get("from")
-
-        if source_value is None:
+        if "from" not in item:
             rows = [None]
         else:
+            source_value = item["from"]
             if not isinstance(source_value, str) or not source_value.strip():
                 raise SuiteLoadError(f"{loc}: from must be a non-empty path string")
 
