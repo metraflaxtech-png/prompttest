@@ -48,4 +48,4 @@ def build_provider(
     return OpenAICompatProvider(config)
 
 
-__all__ = ["Provider", "MockProvider", "OpenAICompatProvider", "build_provider"]
+__all__ = ["MockProvider", "OpenAICompatProvider", "Provider", "build_provider"]

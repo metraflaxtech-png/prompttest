@@ -47,3 +47,20 @@ def interpolate(template: str, variables: dict[str, Any] | None) -> str:
             f"Missing template variable{'s' if len(unique) != 1 else ''}: {names}"
         )
     return rendered
+
+
+def interpolate_value(value: Any, variables: dict[str, Any]) -> Any:
+    """Recursively interpolate placeholders in strings, lists and mappings."""
+    if isinstance(value, str):
+        return interpolate(value, variables)
+
+    if isinstance(value, list):
+        return [interpolate_value(item, variables) for item in value]
+
+    if isinstance(value, dict):
+        return {
+            key: interpolate_value(item, variables)
+            for key, item in value.items()
+        }
+
+    return value

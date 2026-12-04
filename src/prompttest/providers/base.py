@@ -12,3 +12,4 @@ class Provider(Protocol):
 
     def complete(self, prompt: str, case: Case) -> str:
         """Return the model (or fixture) output for *prompt* and *case*."""
+        ...

@@ -1,6 +1,11 @@
-from prompttest.errors import InterpolateError
-from prompttest.interpolate import find_placeholders, interpolate
 import pytest
+
+from prompttest.errors import InterpolateError
+from prompttest.interpolate import (
+    find_placeholders,
+    interpolate,
+    interpolate_value,
+)
 
 
 def test_replaces_placeholders():
@@ -28,3 +33,29 @@ def test_unused_variables_are_ignored():
 
 def test_find_placeholders_dedupes_and_preserves_order():
     assert find_placeholders("{{b}} then {{a}} and {{b}}") == ["b", "a"]
+
+
+def test_interpolates_nested_dictionary():
+    value = {"equals": "{{expected}}"}
+    result = interpolate_value(value, {"expected": "bug"})
+    assert result == {"equals": "bug"}
+
+
+def test_interpolates_nested_list():
+    value = [
+        {"equals": "{{expected}}"},
+        {"contains": "{{keyword}}"},
+    ]
+    result = interpolate_value(
+        value,
+        {"expected": "bug", "keyword": "login"},
+    )
+    assert result == [
+        {"equals": "bug"},
+        {"contains": "login"},
+    ]
+
+
+def test_preserves_non_string_values():
+    value = {"min_chars": 5, "enabled": True}
+    assert interpolate_value(value, {}) == value

@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import csv
+import json
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 import yaml
 
-from prompttest.errors import SuiteLoadError
+from prompttest.errors import InterpolateError, SuiteLoadError
+from prompttest.interpolate import interpolate_value
 from prompttest.model import Case, ProviderConfig, Suite
 
 SUITE_FILENAMES = frozenset(
@@ -62,8 +66,9 @@ def discover_suite_files(paths: Iterable[Path]) -> list[Path]:
             if any(part in SKIP_DIR_NAMES for part in candidate.parts):
                 continue
             name = candidate.name
-            if name in SUITE_FILENAMES or name.endswith(".prompttest.yaml") or name.endswith(
-                ".prompttest.yml"
+            if (
+                name in SUITE_FILENAMES
+                or name.endswith((".prompttest.yaml", ".prompttest.yml"))
             ):
                 _add(candidate)
 
@@ -99,7 +104,9 @@ def load_suite(path: Path) -> Suite:
     if data is None:
         raise SuiteLoadError(f"{path} is empty")
     if not isinstance(data, dict):
-        raise SuiteLoadError(f"{path}: suite file must be a YAML mapping at the top level")
+        raise SuiteLoadError(
+            f"{path}: suite file must be a YAML mapping at the top level"
+        )
 
     name = data.get("name") or path.parent.name or path.stem
     if not isinstance(name, str) or not name.strip():
@@ -131,7 +138,9 @@ def _load_prompt(data: dict[str, Any], path: Path) -> str:
             raise SuiteLoadError(f"{path}: `prompt_file` must be a path string")
         prompt_path = (path.parent / data["prompt_file"]).resolve()
         if not prompt_path.is_file():
-            raise SuiteLoadError(f"{path}: prompt file not found: {data['prompt_file']}")
+            raise SuiteLoadError(
+                f"{path}: prompt file not found: {data['prompt_file']}"
+            )
         try:
             return prompt_path.read_text(encoding="utf-8")
         except OSError as exc:
@@ -158,7 +167,9 @@ def _load_provider(raw: Any, path: Path) -> ProviderConfig:
     responses: dict[str, str] = {}
     raw_responses = raw.get("responses") or {}
     if not isinstance(raw_responses, dict):
-        raise SuiteLoadError(f"{path}: `provider.responses` must be a mapping of case name to output")
+        raise SuiteLoadError(
+            f"{path}: `provider.responses` must be a mapping of case name to output"
+        )
     for key, value in raw_responses.items():
         if not isinstance(key, str):
             raise SuiteLoadError(f"{path}: response keys must be case name strings")
@@ -182,7 +193,9 @@ def _load_provider(raw: Any, path: Path) -> ProviderConfig:
     try:
         temperature = float(temperature)
     except (TypeError, ValueError) as exc:
-        raise SuiteLoadError(f"{path}: `provider.temperature` must be a number") from exc
+        raise SuiteLoadError(
+            f"{path}: `provider.temperature` must be a number"
+        ) from exc
 
     timeout = raw.get("timeout", 30.0)
     try:
@@ -192,62 +205,199 @@ def _load_provider(raw: Any, path: Path) -> ProviderConfig:
 
     api_key_env = raw.get("api_key_env", "OPENAI_API_KEY")
     if not isinstance(api_key_env, str) or not api_key_env.strip():
-        raise SuiteLoadError(f"{path}: `provider.api_key_env` must be a non-empty string")
+        raise SuiteLoadError(
+            f"{path}: `provider.api_key_env` must be a non-empty string"
+        )
 
     return ProviderConfig(
         name=name.strip(),
         responses=responses,
         default_response=default_response,
         model=model.strip() if isinstance(model, str) and model.strip() else model,
-        base_url=base_url.strip() if isinstance(base_url, str) and base_url.strip() else base_url,
+        base_url=base_url.strip()
+        if isinstance(base_url, str) and base_url.strip()
+        else base_url,
         temperature=temperature,
         timeout=timeout,
         api_key_env=api_key_env.strip(),
     )
 
 
+def _load_external_rows(source: Path, suite_path: Path) -> list[dict[str, Any]]:
+    """Load external test case rows from a JSONL or CSV file."""
+    if not source.is_file():
+        raise SuiteLoadError(f"{suite_path}: external cases file not found: {source}")
+
+    try:
+        if source.suffix.lower() == ".jsonl":
+            rows = []
+            with source.open(encoding="utf-8") as file:
+                for line_number, line in enumerate(file, start=1):
+                    if not line.strip():
+                        continue
+                    try:
+                        row = json.loads(line)
+                    except json.JSONDecodeError as exc:
+                        raise SuiteLoadError(
+                            f"{source}:{line_number}: invalid JSON: {exc}"
+                        ) from exc
+
+                    if not isinstance(row, dict):
+                        raise SuiteLoadError(
+                            f"{source}:{line_number}: each JSONL row must be an object"
+                        )
+                    rows.append(row)
+
+        elif source.suffix.lower() == ".csv":
+            with source.open(encoding="utf-8", newline="") as file:
+                reader = csv.DictReader(file)
+
+                if not reader.fieldnames or any(
+                    not field or not field.strip() for field in reader.fieldnames
+                ):
+                    raise SuiteLoadError(
+                        f"{source}: CSV file must contain valid column headers"
+                    )
+
+                if len(reader.fieldnames) != len(set(reader.fieldnames)):
+                    raise SuiteLoadError(
+                        f"{source}: CSV file contains duplicate column headers"
+                    )
+
+                rows = []
+                for row_number, row in enumerate(reader, start=2):
+                    if None in row:
+                        raise SuiteLoadError(
+                            f"{source}:{row_number}: too many values in CSV row"
+                        )
+                    if any(value is None for value in row.values()):
+                        raise SuiteLoadError(
+                            f"{source}:{row_number}: missing values in CSV row"
+                        )
+                    rows.append(row)
+
+        else:
+            raise SuiteLoadError(
+                f"{suite_path}: unsupported external cases format: {source.suffix}"
+            )
+
+    except (OSError, csv.Error) as exc:
+        raise SuiteLoadError(
+            f"Cannot read external cases file {source}: {exc}"
+        ) from exc
+
+    if not rows:
+        raise SuiteLoadError(f"{source}: external cases file contains no rows")
+
+    return rows
+
+
+def _expand_case_name(
+    pattern: str,
+    variables: dict[str, Any],
+    row_number: int,
+    suite_path: Path,
+) -> str:
+    """Expand a case name using row variables."""
+    values = {**variables, "row": row_number}
+
+    try:
+        name = pattern.format_map(values)
+    except (KeyError, ValueError) as exc:
+        raise SuiteLoadError(
+            f"{suite_path}: cannot expand case name {pattern!r}: {exc}"
+        ) from exc
+
+    if not name.strip():
+        raise SuiteLoadError(f"{suite_path}: expanded case name cannot be empty")
+
+    return name.strip()
+
+
 def _load_cases(raw: Any, path: Path) -> list[Case]:
+    """Load YAML cases and expand external JSONL/CSV cases."""
     if raw is None:
-        raise SuiteLoadError(f"{path}: suite must include a non-empty `cases` list")
+        raise SuiteLoadError(f"{path}: suite must include a non-empty cases list")
     if not isinstance(raw, list) or not raw:
-        raise SuiteLoadError(f"{path}: `cases` must be a non-empty list")
+        raise SuiteLoadError(f"{path}: cases must be a non-empty list")
 
     cases: list[Case] = []
     seen: set[str] = set()
+
     for index, item in enumerate(raw):
         loc = f"{path}: cases[{index}]"
+
         if not isinstance(item, dict):
             raise SuiteLoadError(f"{loc} must be a mapping")
-        name = item.get("name")
-        if not isinstance(name, str) or not name.strip():
-            raise SuiteLoadError(f"{loc}: `name` is required")
-        name = name.strip()
-        if name in seen:
-            raise SuiteLoadError(f"{path}: duplicate case name {name!r}")
-        seen.add(name)
 
-        variables = item.get("vars") or {}
-        if not isinstance(variables, dict):
-            raise SuiteLoadError(f"{loc} ({name}): `vars` must be a mapping")
+        source_value = item.get("from")
+
+        if source_value is None:
+            rows = [None]
+        else:
+            if not isinstance(source_value, str) or not source_value.strip():
+                raise SuiteLoadError(f"{loc}: from must be a non-empty path string")
+
+            source = (path.parent / source_value).resolve()
+            rows = _load_external_rows(source, path)
+
+        pattern = item.get("name")
+        if not isinstance(pattern, str) or not pattern.strip():
+            raise SuiteLoadError(f"{loc}: name is required")
+
+        base_variables = item.get("vars") or {}
+        if not isinstance(base_variables, dict):
+            raise SuiteLoadError(f"{loc}: vars must be a mapping")
 
         expect = item.get("expect")
         if expect is None:
-            raise SuiteLoadError(f"{loc} ({name}): `expect` is required")
+            raise SuiteLoadError(f"{loc}: expect is required")
         if not isinstance(expect, list):
-            raise SuiteLoadError(f"{loc} ({name}): `expect` must be a list")
+            raise SuiteLoadError(f"{loc}: expect must be a list")
 
-        response = item.get("response")
-        if response is not None and not isinstance(response, str):
-            response = str(response)
+        for row_index, row in enumerate(rows, start=1):
+            variables = dict(row or {})
+            variables.update(base_variables)
 
-        skip = bool(item.get("skip", False))
-        cases.append(
-            Case(
-                name=name,
-                vars=variables,
-                expect=expect,
-                response=response,
-                skip=skip,
+            if (
+                row is not None
+                and isinstance(row.get("name"), str)
+                and row["name"].strip()
+            ):
+                name = row["name"].strip()
+            elif row is None:
+                name = pattern.strip()
+            else:
+                name = _expand_case_name(pattern, variables, row_index, path)
+
+            if name in seen:
+                raise SuiteLoadError(f"{path}: duplicate case name {name!r}")
+            seen.add(name)
+
+            try:
+                interpolated_expect = interpolate_value(expect, variables)
+            except InterpolateError as exc:
+                raise SuiteLoadError(
+                    f"{loc} ({name}): expectation interpolation failed: {exc}"
+                ) from exc
+
+            response = (
+                row.get("response")
+                if row is not None and row.get("response") is not None
+                else item.get("response")
             )
-        )
+
+            if response is not None and not isinstance(response, str):
+                response = str(response)
+
+            cases.append(
+                Case(
+                    name=name,
+                    vars=variables,
+                    expect=interpolated_expect,
+                    response=response,
+                    skip=bool(item.get("skip", False)),
+                )
+            )
+
     return cases
