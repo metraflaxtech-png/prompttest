@@ -79,7 +79,7 @@ def _build_parser() -> argparse.ArgumentParser:
     run_cmd.add_argument("--model", help="Override provider.model (openai provider)")
     run_cmd.add_argument(
         "--reporter",
-        choices=["pretty", "json", "junit"],
+        choices=["pretty", "json", "junit", "html"],
         default="pretty",
         help="Output format (default: pretty)",
     )

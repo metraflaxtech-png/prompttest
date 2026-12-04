@@ -78,6 +78,33 @@ cases:
     assert "broken" in xml
 
 
+def test_run_html_escapes_failures_and_output(tmp_path: Path, capsys):
+    suite = tmp_path / "tests.yaml"
+    suite.write_text(
+        """
+name: "broken & <suite>"
+prompt: "x"
+provider:
+  name: mock
+  default_response: "nope & <bad>"
+cases:
+  - name: "should-match <&>"
+    expect:
+      - equals: yes
+""",
+        encoding="utf-8",
+    )
+    assert main(["run", str(tmp_path), "--reporter", "html"]) == 1
+    html = capsys.readouterr().out
+    assert "<!doctype html>" in html
+    assert "should-match &lt;&amp;&gt;" in html
+    assert "broken &amp; &lt;suite&gt;" in html
+    assert "nope &amp; &lt;bad&gt;" in html
+    assert "equals:" in html
+    assert "expected" in html
+    assert "<script>" not in html
+
+
 def test_lint_catches_missing_vars(tmp_path: Path, capsys):
     (tmp_path / "prompttest.yaml").write_text(
         """

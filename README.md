@@ -8,7 +8,7 @@
 
 Prompts drift. A wording change that looks harmless can break a classifier, drop a required JSON key, or make a system prompt start hedging. prompttest treats a prompt like any other unit of code: fixtures in, assertions out. A built-in **mock provider** returns canned replies so the same suite runs in CI without an API key. When you want to hit a model, point the suite at any OpenAI-compatible Chat Completions endpoint.
 
-This is intentionally small: YAML suites, a fixed set of assertions, two providers, and three reporters. It is not a hosted evaluation platform.
+This is intentionally small: YAML suites, a fixed set of assertions, two providers, and four reporters. It is not a hosted evaluation platform.
 
 ## Install
 
@@ -142,6 +142,7 @@ prompttest run [paths...]          # files or directories; default: current dire
 prompttest run --reporter pretty   # default
 prompttest run --reporter json
 prompttest run --reporter junit
+prompttest run --reporter html > report.html  # self-contained page for CI artifacts
 prompttest run -v                  # include prompt and output in the pretty report
 prompttest lint [paths...]         # validate suites without calling a model
 prompttest init [dir]              # write a starter suite

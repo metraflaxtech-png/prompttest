@@ -1,4 +1,4 @@
-"""Pretty, JSON, and JUnit reporters."""
+"""Pretty, JSON, JUnit, and HTML reporters."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ import json
 import sys
 import xml.etree.ElementTree as ET
 from collections import defaultdict
+from html import escape
 from typing import TextIO
 
 from prompttest import __version__
@@ -190,6 +191,74 @@ def render_junit(result: RunResult, *, stream: TextIO | None = None) -> None:
             stream.write("\n")
 
 
+def render_html(result: RunResult, *, stream: TextIO | None = None) -> None:
+    stream = stream or sys.stdout
+    stream.write(
+        """<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>prompttest report</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 60rem; padding: 0 1rem; color: #1f2937; }
+    .summary { color: #4b5563; }
+    .case { border: 1px solid #e5e7eb; border-radius: .5rem; margin: .75rem 0; padding: .75rem 1rem; }
+    .case h3 { margin: 0 0 .25rem; font-size: 1rem; }
+    .status { font-size: .75rem; font-weight: 700; letter-spacing: .05em; }
+    .fail .status, .error .status { color: #b91c1c; }
+    .pass .status { color: #047857; }
+    .skip .status { color: #a16207; }
+    .duration { color: #6b7280; font-size: .875rem; margin: .25rem 0; }
+    li, pre { font-size: .875rem; }
+    pre { background: #f3f4f6; border-radius: .375rem; overflow-x: auto; padding: .75rem; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+<h1>prompttest report</h1>
+"""
+    )
+    stream.write(
+        f'<p class="summary">{result.passed} passed, {result.failed} failed, '
+        f"{result.errors} errors, {result.skipped} skipped in {result.duration_s:.2f}s</p>\n"
+    )
+
+    grouped: dict[str, list[CaseResult]] = defaultdict(list)
+    order: list[str] = []
+    for item in result.results:
+        if item.suite not in grouped:
+            order.append(item.suite)
+        grouped[item.suite].append(item)
+
+    for suite_name in order:
+        stream.write(f"<section><h2>{escape(suite_name)}</h2>\n")
+        for item in grouped[suite_name]:
+            status = escape(item.status)
+            stream.write(f'<article class="case {status}">\n')
+            stream.write(
+                f'<h3><span class="status">{status.upper()}</span> {escape(item.case)}</h3>\n'
+            )
+            stream.write(f'<p class="duration">{item.duration_s:.3f}s</p>\n')
+            if item.status == "fail":
+                messages = [
+                    f"{assertion.name}: {assertion.message}"
+                    for assertion in item.assertions
+                    if not assertion.passed
+                ]
+                if messages:
+                    stream.write('<ul class="failures">\n')
+                    for message in messages:
+                        stream.write(f"<li>{escape(message)}</li>\n")
+                    stream.write("</ul>\n")
+            if item.status == "error" and item.error:
+                stream.write(f"<pre>{escape(item.error)}</pre>\n")
+            if item.status in {"fail", "error"} and item.output is not None:
+                stream.write(f"<pre>{escape(item.output)}</pre>\n")
+            stream.write("</article>\n")
+        stream.write("</section>\n")
+    stream.write("</body>\n</html>\n")
+
+
 def render(result: RunResult, reporter: str, *, stream: TextIO | None = None, verbose: bool = False) -> None:
     if reporter == "pretty":
         render_pretty(result, stream=stream, verbose=verbose)
@@ -197,5 +266,7 @@ def render(result: RunResult, reporter: str, *, stream: TextIO | None = None, ve
         render_json(result, stream=stream)
     elif reporter == "junit":
         render_junit(result, stream=stream)
+    elif reporter == "html":
+        render_html(result, stream=stream)
     else:
         raise ValueError(f"Unknown reporter: {reporter}")
