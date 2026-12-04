@@ -22,16 +22,8 @@ def _use_color(stream: TextIO) -> bool:
     return hasattr(stream, "isatty") and stream.isatty()
 
 
-def _resolve_stream(stream: TextIO | None) -> TextIO:
-    if stream is not None:
-        return stream
-    if sys.stdout is not None:
-        return sys.stdout
-    raise RuntimeError("standard output is unavailable")
-
-
 def render_pretty(result: RunResult, *, stream: TextIO | None = None, verbose: bool = False) -> None:
-    stream = _resolve_stream(stream)
+    stream = stream or sys.stdout
     color = _use_color(stream)
 
     def _c(code: str, text: str) -> str:
@@ -83,7 +75,7 @@ def render_pretty(result: RunResult, *, stream: TextIO | None = None, verbose: b
 
 
 def render_json(result: RunResult, *, stream: TextIO | None = None) -> None:
-    stream = _resolve_stream(stream)
+    stream = stream or sys.stdout
     payload = {
         "version": __version__,
         "summary": {
@@ -121,7 +113,7 @@ def render_json(result: RunResult, *, stream: TextIO | None = None) -> None:
 
 
 def render_junit(result: RunResult, *, stream: TextIO | None = None) -> None:
-    stream = _resolve_stream(stream)
+    stream = stream or sys.stdout
     testsuites = ET.Element(
         "testsuites",
         {
@@ -192,10 +184,10 @@ def render_junit(result: RunResult, *, stream: TextIO | None = None) -> None:
     tree = ET.ElementTree(testsuites)
     ET.indent(tree, space="  ")
     tree.write(stream, encoding="unicode", xml_declaration=True)
-
     if not str(getattr(stream, "name", "")).endswith(".xml"):
         # ElementTree.write with unicode does not add a trailing newline.
-        stream.write("\n")
+        if hasattr(stream, "write"):
+            stream.write("\n")
 
 
 def render(result: RunResult, reporter: str, *, stream: TextIO | None = None, verbose: bool = False) -> None:
