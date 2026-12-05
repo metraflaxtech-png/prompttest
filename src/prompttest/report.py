@@ -259,6 +259,67 @@ def render_html(result: RunResult, *, stream: TextIO | None = None) -> None:
     stream.write("</body>\n</html>\n")
 
 
+def _md_escape(text: str) -> str:
+    """Escape characters that can break Markdown formatting or inject raw HTML."""
+    return (
+        text.replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace("|", "\\|")
+        .replace("`", "\\`")
+    )
+
+
+def _md_fence_body(text: str) -> str:
+    """Neutralize triple backticks so payload cannot close a Markdown code fence early."""
+    return text.replace("```", "'''")
+
+
+def render_markdown(result: RunResult, *, stream: TextIO | None = None) -> None:
+    stream = stream or sys.stdout
+    stream.write("# prompttest report\n\n")
+    stream.write(
+        f"{result.passed} passed, {result.failed} failed, "
+        f"{result.errors} errors, {result.skipped} skipped in {result.duration_s:.2f}s\n"
+    )
+
+    grouped: dict[str, list[CaseResult]] = defaultdict(list)
+    order: list[str] = []
+    for item in result.results:
+        if item.suite not in grouped:
+            order.append(item.suite)
+        grouped[item.suite].append(item)
+
+    for suite_name in order:
+        stream.write(f"\n## {_md_escape(suite_name)}\n\n")
+        stream.write("| Case | Status | Duration |\n")
+        stream.write("| --- | --- | --- |\n")
+        for item in grouped[suite_name]:
+            case_name = _md_escape(item.case.replace("\n", " "))
+            status = _md_escape(item.status.upper())
+            stream.write(f"| {case_name} | {status} | {item.duration_s:.3f}s |\n")
+
+        for item in grouped[suite_name]:
+            if item.status == "fail":
+                messages = [
+                    f"{assertion.name}: {assertion.message}"
+                    for assertion in item.assertions
+                    if not assertion.passed
+                ]
+                if messages:
+                    stream.write(f"\n### {_md_escape(item.case)} ({_md_escape(item.status.upper())})\n\n")
+                    for message in messages:
+                        stream.write(f"- {_md_escape(message)}\n")
+                if item.output is not None:
+                    stream.write(f"\n```text\n{_md_fence_body(item.output)}\n```\n")
+            elif item.status == "error":
+                stream.write(f"\n### {_md_escape(item.case)} ({_md_escape(item.status.upper())})\n\n")
+                if item.error:
+                    stream.write(f"- {_md_escape(item.error)}\n")
+                if item.output is not None:
+                    stream.write(f"\n```text\n{_md_fence_body(item.output)}\n```\n")
+
+
 def render(result: RunResult, reporter: str, *, stream: TextIO | None = None, verbose: bool = False) -> None:
     if reporter == "pretty":
         render_pretty(result, stream=stream, verbose=verbose)
@@ -268,5 +329,7 @@ def render(result: RunResult, reporter: str, *, stream: TextIO | None = None, ve
         render_junit(result, stream=stream)
     elif reporter == "html":
         render_html(result, stream=stream)
+    elif reporter in {"markdown", "md"}:
+        render_markdown(result, stream=stream)
     else:
         raise ValueError(f"Unknown reporter: {reporter}")

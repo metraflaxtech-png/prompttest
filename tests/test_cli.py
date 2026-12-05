@@ -105,6 +105,35 @@ cases:
     assert "<script>" not in html
 
 
+def test_run_markdown_escapes_failures_and_output(tmp_path: Path, capsys):
+    suite = tmp_path / "tests.yaml"
+    suite.write_text(
+        """
+name: "broken | <suite> & `ticks`"
+prompt: "x"
+provider:
+  name: mock
+  default_response: "bad | <tag> & ```fence```"
+cases:
+  - name: "case | <name> & `code`"
+    expect:
+      - equals: "yes"
+""",
+        encoding="utf-8",
+    )
+    assert main(["run", str(tmp_path), "--reporter", "markdown"]) == 1
+    md = capsys.readouterr().out
+    assert "# prompttest report" in md
+    assert "0 passed, 1 failed, 0 errors, 0 skipped" in md
+    assert "broken \\| &lt;suite&gt; &amp; \\`ticks\\`" in md
+    assert "case \\| &lt;name&gt; &amp; \\`code\\`" in md
+    assert "equals:" in md
+    assert "```fence```" not in md
+
+    assert main(["run", str(tmp_path), "--reporter", "md"]) == 1
+    assert "# prompttest report" in capsys.readouterr().out
+
+
 def test_lint_catches_missing_vars(tmp_path: Path, capsys):
     (tmp_path / "prompttest.yaml").write_text(
         """
