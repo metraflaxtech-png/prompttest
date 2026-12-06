@@ -90,6 +90,11 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Include the rendered prompt and model output in pretty reports",
     )
+    run_cmd.add_argument(
+        "--fail-fast",
+        action="store_true",
+        help="Stop after the first failing case",
+    )
     run_cmd.set_defaults(handler=_cmd_run)
 
     lint_cmd = sub.add_parser(
@@ -148,6 +153,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
         suites,
         provider_override=args.provider,
         model_override=args.model,
+        fail_fast=args.fail_fast,
     )
     render(result, args.reporter, verbose=args.verbose)
     return result.exit_code

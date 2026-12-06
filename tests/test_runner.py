@@ -95,3 +95,90 @@ cases:
     result = run_suites([load_suite(path)])
     assert result.exit_code == 0
     assert result.results[0].output == "from-case"
+
+
+def test_fail_fast_stops_on_first_failure_and_default_runs_all(tmp_path: Path):
+    first = _write_suite(
+        tmp_path,
+        """
+name: suite-one
+prompt: "go"
+provider:
+  name: mock
+  responses:
+    pass-one: "ok"
+    fail-two: "nope"
+    not-run-three: "ok"
+cases:
+  - name: pass-one
+    expect:
+      - equals: ok
+  - name: fail-two
+    expect:
+      - equals: ok
+  - name: not-run-three
+    expect:
+      - equals: ok
+""",
+        name="a.prompttest.yaml",
+    )
+    second = _write_suite(
+        tmp_path,
+        """
+name: suite-two
+prompt: "go"
+provider:
+  name: mock
+  default_response: "ok"
+cases:
+  - name: not-run-four
+    expect:
+      - equals: ok
+""",
+        name="b.prompttest.yaml",
+    )
+    suites = [load_suite(first), load_suite(second)]
+
+    default_result = run_suites(suites)
+    assert [item.case for item in default_result.results] == [
+        "pass-one",
+        "fail-two",
+        "not-run-three",
+        "not-run-four",
+    ]
+    assert default_result.passed == 3
+    assert default_result.failed == 1
+    assert default_result.exit_code == 1
+
+    fast_result = run_suites(suites, fail_fast=True)
+    assert [item.case for item in fast_result.results] == ["pass-one", "fail-two"]
+    assert fast_result.passed == 1
+    assert fast_result.failed == 1
+    assert fast_result.exit_code == 1
+
+
+def test_fail_fast_stops_on_error(tmp_path: Path):
+    path = _write_suite(
+        tmp_path,
+        """
+name: errors
+prompt: "{{need}}"
+provider:
+  name: mock
+  default_response: "ok"
+cases:
+  - name: err-one
+    vars: {}
+    expect:
+      - equals: ok
+  - name: pass-two
+    vars:
+      need: hi
+    expect:
+      - equals: ok
+""",
+    )
+    result = run_suites([load_suite(path)], fail_fast=True)
+    assert [item.case for item in result.results] == ["err-one"]
+    assert result.errors == 1
+    assert result.exit_code == 2

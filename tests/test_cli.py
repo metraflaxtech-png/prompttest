@@ -231,3 +231,48 @@ def test_list_malformed_suite_exits_2(tmp_path: Path, capsys):
     (tmp_path / "prompttest.yaml").write_text("name: [broken", encoding="utf-8")
     assert main(["list", str(tmp_path)]) == 2
     assert "prompttest:" in capsys.readouterr().err
+
+
+def test_run_fail_fast_stops_on_first_failure(tmp_path: Path, capsys):
+    (tmp_path / "prompttest.yaml").write_text(
+        """
+name: fail-fast-suite
+prompt: "x"
+provider:
+  name: mock
+  responses:
+    first-pass: "ok"
+    second-fail: "nope"
+    third-pass: "ok"
+cases:
+  - name: first-pass
+    expect:
+      - equals: "ok"
+  - name: second-fail
+    expect:
+      - equals: "ok"
+  - name: third-pass
+    expect:
+      - equals: "ok"
+""",
+        encoding="utf-8",
+    )
+    assert main(["run", str(tmp_path), "--fail-fast", "--reporter", "json"]) == 1
+    fast_payload = json.loads(capsys.readouterr().out)
+    assert [item["case"] for item in fast_payload["results"]] == [
+        "first-pass",
+        "second-fail",
+    ]
+    assert fast_payload["summary"]["passed"] == 1
+    assert fast_payload["summary"]["failed"] == 1
+    assert fast_payload["summary"]["exit_code"] == 1
+
+    assert main(["run", str(tmp_path), "--reporter", "json"]) == 1
+    full_payload = json.loads(capsys.readouterr().out)
+    assert [item["case"] for item in full_payload["results"]] == [
+        "first-pass",
+        "second-fail",
+        "third-pass",
+    ]
+    assert full_payload["summary"]["passed"] == 2
+    assert full_payload["summary"]["failed"] == 1

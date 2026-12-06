@@ -73,6 +73,7 @@ def run_suites(
     *,
     provider_override: str | None = None,
     model_override: str | None = None,
+    fail_fast: bool = False,
 ) -> RunResult:
     """Run every case in *suites* and return a structured result."""
     results: list[CaseResult] = []
@@ -83,7 +84,10 @@ def run_suites(
             model_override=model_override,
         )
         for case in suite.cases:
-            results.append(_run_case(suite, case, provider))
+            case_result = _run_case(suite, case, provider)
+            results.append(case_result)
+            if fail_fast and case_result.status in {"fail", "error"}:
+                return RunResult(results)
     return RunResult(results)
 
 
