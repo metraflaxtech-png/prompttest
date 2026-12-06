@@ -159,3 +159,75 @@ def test_version(capsys):
     except SystemExit as exc:
         assert exc.code == 0
     assert "prompttest" in capsys.readouterr().out
+
+
+def test_list_suites_and_skips_ignored_dirs(tmp_path: Path, capsys):
+    alpha = tmp_path / "a.prompttest.yaml"
+    alpha.write_text(
+        """
+name: alpha
+prompt: "x"
+provider:
+  name: mock
+cases:
+  - name: first-case
+    expect:
+      - not_empty: true
+  - name: second-case
+    expect:
+      - not_empty: true
+""",
+        encoding="utf-8",
+    )
+    sub = tmp_path / "nested"
+    sub.mkdir()
+    (sub / "prompttest.yaml").write_text(
+        """
+name: beta
+prompt: "y"
+provider:
+  name: mock
+cases:
+  - name: beta-case
+    expect:
+      - not_empty: true
+""",
+        encoding="utf-8",
+    )
+    venv_dir = tmp_path / ".venv"
+    venv_dir.mkdir()
+    (venv_dir / "prompttest.yaml").write_text(
+        """
+name: ignored
+prompt: "z"
+provider:
+  name: mock
+cases:
+  - name: should-not-appear
+    expect:
+      - not_empty: true
+""",
+        encoding="utf-8",
+    )
+
+    assert main(["list", str(tmp_path)]) == 0
+    out = capsys.readouterr().out
+    assert "alpha" in out
+    assert "first-case" in out
+    assert "second-case" in out
+    assert "beta" in out
+    assert "beta-case" in out
+    assert "should-not-appear" not in out
+
+    assert main(["list", str(tmp_path), "--reporter", "json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert [item["suite"] for item in payload] == ["alpha", "beta"]
+    assert payload[0]["cases"] == ["first-case", "second-case"]
+    assert payload[1]["cases"] == ["beta-case"]
+    assert all(item["path"].endswith(".yaml") for item in payload)
+
+
+def test_list_malformed_suite_exits_2(tmp_path: Path, capsys):
+    (tmp_path / "prompttest.yaml").write_text("name: [broken", encoding="utf-8")
+    assert main(["list", str(tmp_path)]) == 2
+    assert "prompttest:" in capsys.readouterr().err

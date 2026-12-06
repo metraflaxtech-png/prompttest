@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -98,6 +99,19 @@ def _build_parser() -> argparse.ArgumentParser:
     _add_path_args(lint_cmd)
     lint_cmd.set_defaults(handler=_cmd_lint)
 
+    list_cmd = sub.add_parser(
+        "list",
+        help="List discovered suites and cases without running them",
+    )
+    _add_path_args(list_cmd)
+    list_cmd.add_argument(
+        "--reporter",
+        choices=["pretty", "json"],
+        default="pretty",
+        help="Output format (default: pretty)",
+    )
+    list_cmd.set_defaults(handler=_cmd_list)
+
     init_cmd = sub.add_parser("init", help="Write a starter suite in the current directory")
     init_cmd.add_argument(
         "directory",
@@ -137,6 +151,26 @@ def _cmd_run(args: argparse.Namespace) -> int:
     )
     render(result, args.reporter, verbose=args.verbose)
     return result.exit_code
+
+
+def _cmd_list(args: argparse.Namespace) -> int:
+    suites = load_suites(_paths_or_cwd(args))
+    if args.reporter == "json":
+        payload = [
+            {
+                "suite": suite.name,
+                "path": str(suite.path),
+                "cases": [case.name for case in suite.cases],
+            }
+            for suite in suites
+        ]
+        print(json.dumps(payload, indent=2))
+        return 0
+    for suite in suites:
+        print(f"{suite.name} ({suite.path})")
+        for case in suite.cases:
+            print(f"  - {case.name}")
+    return 0
 
 
 def _cmd_lint(args: argparse.Namespace) -> int:

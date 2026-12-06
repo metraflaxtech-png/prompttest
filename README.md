@@ -164,6 +164,8 @@ prompttest run --reporter html > report.html  # self-contained page for CI artif
 prompttest run --reporter markdown > report.md  # Markdown summary for PRs or $GITHUB_STEP_SUMMARY (alias: md)
 prompttest run -v                  # include prompt and output in the pretty report
 prompttest lint [paths...]         # validate suites without calling a model
+prompttest list [paths...]         # list discovered suites and cases without calling a model
+prompttest list --reporter json    # machine-readable JSON array of {suite, path, cases}
 prompttest init [dir]              # write a starter suite
 prompttest --version
 ```
