@@ -106,7 +106,7 @@ def _build_parser() -> argparse.ArgumentParser:
         type=_positive_float,
         default=None,
         metavar="SECONDS",
-        help="Per-case timeout in seconds (default: no timeout)",
+        help="Default timeout in seconds for cases without their own timeout (default: no timeout)",
     )
     run_cmd.set_defaults(handler=_cmd_run)
 

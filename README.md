@@ -84,6 +84,13 @@ Message: {{message}}
 
 You can also put the template inline with `prompt: |` instead of `prompt_file`.
 
+Each case can set `timeout: 2.5` to limit its model call in seconds. This
+overrides `prompttest run --timeout 30` for that case only; cases without a
+`timeout` use the CLI value, or no limit when neither is set. Values must be
+positive, finite YAML numbers (not quoted strings, booleans, or null), checked
+by both loading and `prompttest lint`. A `timeout` beside `from` applies to
+every case expanded from that JSONL or CSV file.
+
 ### Data-driven cases
 
 When many cases share the same assertions and only differ in variables (or a mock reply), load rows from a JSONL or CSV file. Paths are relative to the suite file.

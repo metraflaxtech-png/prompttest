@@ -7,6 +7,34 @@ from prompttest.loader import discover_suite_files, load_suite
 from prompttest.runner import run_suites
 
 
+@pytest.mark.parametrize("value", ["0", "-1", ".nan", ".inf", "true", "null", "'2'", "[]", "{}"])
+def test_case_timeout_must_be_a_positive_finite_number(tmp_path, value):
+    path = _write(tmp_path / "prompttest.yaml", f"""
+prompt: go
+cases:
+  - name: one
+    timeout: {value}
+    expect: []
+""")
+    with pytest.raises(SuiteLoadError, match=r"cases\[0\].*timeout.*positive.*number"):
+        load_suite(path)
+
+
+def test_case_timeout_is_optional_and_inherited_by_expanded_rows(tmp_path):
+    _write(tmp_path / "rows.jsonl", '{"id": 1}\n{"id": 2}\n')
+    path = _write(tmp_path / "prompttest.yaml", """
+prompt: go
+cases:
+  - name: plain
+    expect: []
+  - name: row-{id}
+    from: rows.jsonl
+    timeout: 2.5
+    expect: []
+""")
+    assert [case.timeout for case in load_suite(path).cases] == [None, 2.5, 2.5]
+
+
 def _write(path: Path, content: str) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(content, encoding="utf-8")

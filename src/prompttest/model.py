@@ -26,6 +26,7 @@ class Case:
     expect: list[dict[str, Any]] = field(default_factory=list)
     response: str | None = None
     skip: bool = False
+    timeout: float | None = None
 
 
 @dataclass(frozen=True)

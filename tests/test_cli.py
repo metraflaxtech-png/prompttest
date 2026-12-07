@@ -52,6 +52,14 @@ cases:
     assert "1 passed, 1 failed, 1 error" in text
 
 
+def test_lint_rejects_non_positive_case_timeout(tmp_path, capsys):
+    path = tmp_path / "prompttest.yaml"
+    path.write_text("prompt: go\ncases:\n  - name: one\n    timeout: 0\n    expect: []\n")
+    assert main(["lint", str(path)]) == 2
+    error = capsys.readouterr().err
+    assert "cases[0]" in error and "timeout" in error and "positive" in error
+
+
 def test_run_json_reporter_examples():
     # Capture via running pretty first to ensure examples stay green, then json to stdout
     # is checked in a more isolated suite below.
