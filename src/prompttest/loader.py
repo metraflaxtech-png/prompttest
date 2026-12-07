@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import json
+import math
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
@@ -314,6 +315,18 @@ def _expand_case_name(
     return name.strip()
 
 
+def _load_case_timeout(value: Any, loc: str) -> float:
+    try:
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError
+        timeout = float(value)
+        if not math.isfinite(timeout) or timeout <= 0:
+            raise ValueError
+    except (ValueError, OverflowError) as exc:
+        raise SuiteLoadError(f"{loc}: timeout must be a positive finite number of seconds") from exc
+    return timeout
+
+
 def _load_cases(raw: Any, path: Path) -> list[Case]:
     """Load YAML cases and expand external JSONL/CSV cases."""
     if raw is None:
@@ -329,6 +342,8 @@ def _load_cases(raw: Any, path: Path) -> list[Case]:
 
         if not isinstance(item, dict):
             raise SuiteLoadError(f"{loc} must be a mapping")
+
+        timeout = _load_case_timeout(item["timeout"], loc) if "timeout" in item else None
 
         if "from" not in item:
             rows = [None]
@@ -396,6 +411,7 @@ def _load_cases(raw: Any, path: Path) -> list[Case]:
                     expect=interpolated_expect,
                     response=response,
                     skip=bool(item.get("skip", False)),
+                    timeout=timeout,
                 )
             )
 

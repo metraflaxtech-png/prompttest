@@ -93,7 +93,8 @@ def run_suites(
             model_override=model_override,
         )
         for case in suite.cases:
-            case_result = _run_case(suite, case, provider, timeout=timeout)
+            case_timeout = case.timeout if case.timeout is not None else timeout
+            case_result = _run_case(suite, case, provider, timeout=case_timeout)
             results.append(case_result)
             if fail_fast and case_result.status in {"fail", "error"}:
                 return RunResult(results)

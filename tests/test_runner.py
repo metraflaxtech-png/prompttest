@@ -277,3 +277,63 @@ cases:
     for bad in (0, -1.5, float("nan"), float("inf")):
         with pytest.raises(ValueError, match="positive"):
             run_suites([suite], timeout=bad)
+
+
+def test_case_timeout_overrides_cli_fallback_only_for_that_case(tmp_path, monkeypatch):
+    from prompttest import runner
+
+    path = _write_suite(tmp_path, """
+prompt: go
+provider:
+  name: mock
+  default_response: ok
+cases:
+  - name: override
+    timeout: 0.25
+    expect: [{equals: ok}]
+  - name: fallback
+    expect: [{equals: ok}]
+""")
+    used = []
+
+    def complete(provider, prompt, case, timeout):
+        used.append((case.name, timeout))
+        return provider.complete(prompt, case)
+
+    monkeypatch.setattr(runner, "_complete_with_timeout", complete)
+    assert run_suites([load_suite(path)], timeout=5).passed == 2
+    assert used == [("override", 0.25), ("fallback", 5)]
+    used.clear()
+    assert run_suites([load_suite(path)]).passed == 2
+    assert used == [("override", 0.25)]
+
+
+def test_case_timeout_fails_and_continues_without_cli_timeout(tmp_path, monkeypatch):
+    path = _write_suite(tmp_path, """
+prompt: go
+provider:
+  name: mock
+  default_response: ok
+cases:
+  - name: delayed
+    timeout: 0.01
+    expect: [{equals: ok}]
+  - name: next
+    expect: [{equals: ok}]
+""")
+    release = threading.Event()
+    original = MockProvider.complete
+
+    def complete(self, prompt, case):
+        if case.name == "delayed":
+            release.wait(1)
+        return original(self, prompt, case)
+
+    monkeypatch.setattr(MockProvider, "complete", complete)
+    try:
+        result = run_suites([load_suite(path)])
+    finally:
+        release.set()
+    assert [item.status for item in result.results] == ["fail", "pass"]
+    assert result.results[0].assertions[0].name == "timeout"
+    assert "0.01s" in result.results[0].assertions[0].message
