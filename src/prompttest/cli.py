@@ -92,6 +92,11 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Include the rendered prompt and model output in pretty reports",
     )
     run_cmd.add_argument(
+        "--quiet",
+        action="store_true",
+        help="Show only failures, errors, and the summary in pretty reports (--verbose wins)",
+    )
+    run_cmd.add_argument(
         "--fail-fast",
         action="store_true",
         help="Stop after the first failing case",
@@ -174,7 +179,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
         fail_fast=args.fail_fast,
         timeout=args.timeout,
     )
-    render(result, args.reporter, verbose=args.verbose)
+    render(result, args.reporter, verbose=args.verbose, quiet=args.quiet)
     return result.exit_code
 
 

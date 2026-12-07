@@ -164,6 +164,7 @@ prompttest run --reporter junit
 prompttest run --reporter html > report.html  # self-contained page for CI artifacts
 prompttest run --reporter markdown > report.md  # Markdown summary for PRs or $GITHUB_STEP_SUMMARY (alias: md)
 prompttest run -v                  # include prompt and output in the pretty report
+prompttest run --quiet             # pretty: failures/errors and summary only (--verbose wins)
 prompttest run --fail-fast         # stop after the first failing case
 prompttest lint [paths...]         # validate suites without calling a model
 prompttest list [paths...]         # list discovered suites and cases without calling a model
@@ -171,6 +172,11 @@ prompttest list --reporter json    # machine-readable JSON array of {suite, path
 prompttest init [dir]              # write a starter suite
 prompttest --version
 ```
+
+`--quiet` hides passing and skipped case lines, the version banner, and suites
+with no failures or errors in the pretty reporter. An all-passing run prints
+only the summary. `--verbose` takes precedence when both are passed. JSON,
+JUnit, HTML, and Markdown output are unchanged by `--quiet`.
 
 When you pass a directory, prompttest searches it (skipping `.git`, virtualenvs, and similar) for `prompttest.yaml`, `tests.yaml`, and `*.prompttest.yaml`.
 
