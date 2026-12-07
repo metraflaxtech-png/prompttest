@@ -16,6 +16,42 @@ def test_lint_examples_passes(capsys):
     assert "2 file(s)" in capsys.readouterr().out
 
 
+def test_quiet_examples_print_summary_only(capsys):
+    assert main(["run", "examples", "--quiet"]) == 0
+    lines = capsys.readouterr().out.strip().splitlines()
+    assert len(lines) == 1
+    assert lines[0].startswith("5 passed in ")
+
+
+def test_cli_verbose_wins_over_quiet(capsys):
+    assert main(["run", "examples", "--quiet", "--verbose"]) == 0
+    text = capsys.readouterr().out
+    assert "PASS" in text and "prompt:" in text and "output:" in text
+
+
+def test_quiet_cli_keeps_failures_and_errors(tmp_path, capsys):
+    path = tmp_path / "prompttest.yaml"
+    path.write_text("""
+name: mixed
+prompt: go
+provider:
+  name: mock
+  responses: {passing-only: ok, bad-answer: wrong}
+cases:
+  - name: passing-only
+    expect: [{equals: ok}]
+  - name: bad-answer
+    expect: [{equals: ok}]
+  - name: bad-provider
+    expect: [{equals: ok}]
+""")
+    assert main(["run", str(path), "--quiet"]) == 2
+    text = capsys.readouterr().out
+    assert "passing-only" not in text
+    assert "FAIL  bad-answer" in text and "ERROR  bad-provider" in text
+    assert "1 passed, 1 failed, 1 error" in text
+
+
 def test_run_json_reporter_examples():
     # Capture via running pretty first to ensure examples stay green, then json to stdout
     # is checked in a more isolated suite below.

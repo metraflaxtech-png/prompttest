@@ -23,14 +23,16 @@ def _use_color(stream: TextIO) -> bool:
     return hasattr(stream, "isatty") and stream.isatty()
 
 
-def render_pretty(result: RunResult, *, stream: TextIO | None = None, verbose: bool = False) -> None:
+def render_pretty(result: RunResult, *, stream: TextIO | None = None, verbose: bool = False, quiet: bool = False) -> None:
     stream = stream or sys.stdout
     color = _use_color(stream)
+    quiet = quiet and not verbose
 
     def _c(code: str, text: str) -> str:
         return f"{code}{text}{RESET}" if color else text
 
-    stream.write(f"prompttest {__version__}\n")
+    if not quiet:
+        stream.write(f"prompttest {__version__}\n")
     grouped: dict[str, list[CaseResult]] = defaultdict(list)
     order: list[str] = []
     for item in result.results:
@@ -47,8 +49,11 @@ def render_pretty(result: RunResult, *, stream: TextIO | None = None, verbose: b
 
     for suite_name in order:
         cases = grouped[suite_name]
+        shown = [item for item in cases if item.status in {"fail", "error"}] if quiet else cases
+        if not shown:
+            continue
         stream.write(f"\n{suite_name}  ({len(cases)} case{'s' if len(cases) != 1 else ''})\n")
-        for item in cases:
+        for item in shown:
             stream.write(f"  {status_label[item.status]}  {item.case}\n")
             if item.status == "error" and item.error:
                 stream.write(f"        {item.error}\n")
@@ -320,9 +325,9 @@ def render_markdown(result: RunResult, *, stream: TextIO | None = None) -> None:
                     stream.write(f"\n```text\n{_md_fence_body(item.output)}\n```\n")
 
 
-def render(result: RunResult, reporter: str, *, stream: TextIO | None = None, verbose: bool = False) -> None:
+def render(result: RunResult, reporter: str, *, stream: TextIO | None = None, verbose: bool = False, quiet: bool = False) -> None:
     if reporter == "pretty":
-        render_pretty(result, stream=stream, verbose=verbose)
+        render_pretty(result, stream=stream, verbose=verbose, quiet=quiet)
     elif reporter == "json":
         render_json(result, stream=stream)
     elif reporter == "junit":
