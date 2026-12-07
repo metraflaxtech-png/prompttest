@@ -156,7 +156,11 @@ def _load_provider(raw: Any, path: Path) -> ProviderConfig:
     if raw is None:
         return ProviderConfig()
     if isinstance(raw, str):
-        return ProviderConfig(name=raw.strip())
+        name = raw.strip()
+        default_env = (
+            "ANTHROPIC_API_KEY" if name.lower() in {"anthropic", "claude"} else "OPENAI_API_KEY"
+        )
+        return ProviderConfig(name=name, api_key_env=default_env)
     if not isinstance(raw, dict):
         raise SuiteLoadError(f"{path}: `provider` must be a string or a mapping")
 
@@ -203,7 +207,10 @@ def _load_provider(raw: Any, path: Path) -> ProviderConfig:
     except (TypeError, ValueError) as exc:
         raise SuiteLoadError(f"{path}: `provider.timeout` must be a number") from exc
 
-    api_key_env = raw.get("api_key_env", "OPENAI_API_KEY")
+    default_env = (
+        "ANTHROPIC_API_KEY" if name.strip().lower() in {"anthropic", "claude"} else "OPENAI_API_KEY"
+    )
+    api_key_env = raw.get("api_key_env", default_env)
     if not isinstance(api_key_env, str) or not api_key_env.strip():
         raise SuiteLoadError(
             f"{path}: `provider.api_key_env` must be a non-empty string"

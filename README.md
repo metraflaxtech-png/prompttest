@@ -6,9 +6,9 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
-Prompts drift. A wording change that looks harmless can break a classifier, drop a required JSON key, or make a system prompt start hedging. prompttest treats a prompt like any other unit of code: fixtures in, assertions out. A built-in **mock provider** returns canned replies so the same suite runs in CI without an API key. When you want to hit a model, point the suite at any OpenAI-compatible Chat Completions endpoint.
+Prompts drift. A wording change that looks harmless can break a classifier, drop a required JSON key, or make a system prompt start hedging. prompttest treats a prompt like any other unit of code: fixtures in, assertions out. A built-in **mock provider** returns canned replies so the same suite runs in CI without an API key. When you want to hit a model, point the suite at any OpenAI-compatible Chat Completions endpoint, or at Anthropic's Messages API.
 
-This is intentionally small: YAML suites, a fixed set of assertions, two providers, and five reporters. It is not a hosted evaluation platform.
+This is intentionally small: YAML suites, a fixed set of assertions, mock / OpenAI-compatible / Anthropic providers, and a handful of reporters. It is not a hosted evaluation platform.
 
 ## Install
 
@@ -129,7 +129,20 @@ Set `OPENAI_API_KEY` or `PROMPTTEST_API_KEY` in the environment. Override a suit
 prompttest run examples --provider openai --model gpt-4o-mini
 ```
 
-No third-party OpenAI SDK is required; the client uses the Python standard library.
+To call Anthropic's Messages API directly (no compatibility proxy):
+
+```yaml
+provider:
+  name: anthropic
+  model: claude-sonnet-4-5
+  temperature: 0
+  # base_url: https://api.anthropic.com    # default
+  # api_key_env: ANTHROPIC_API_KEY         # default
+```
+
+Set `ANTHROPIC_API_KEY` in the environment, or run `prompttest run --provider anthropic --model claude-sonnet-4-5`.
+
+Neither client needs a third-party SDK; both use the Python standard library.
 
 ## Assertions
 

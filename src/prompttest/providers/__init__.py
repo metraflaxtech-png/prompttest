@@ -6,6 +6,7 @@ from prompttest.errors import ProviderError
 from prompttest.model import ProviderConfig
 from prompttest.providers.base import Provider
 from prompttest.providers.mock import MockProvider
+from prompttest.providers.anthropic import AnthropicProvider
 from prompttest.providers.openai_compat import OpenAICompatProvider
 
 _ALIASES = {
@@ -14,6 +15,8 @@ _ALIASES = {
     "openai-compatible": "openai",
     "openai_compat": "openai",
     "openai-compat": "openai",
+    "anthropic": "anthropic",
+    "claude": "anthropic",
 }
 
 
@@ -28,7 +31,7 @@ def build_provider(
     resolved = _ALIASES.get(name)
     if resolved is None:
         raise ProviderError(
-            f"Unknown provider '{name}' (known: mock, openai, openai-compatible)"
+            f"Unknown provider '{name}' (known: mock, openai, openai-compatible, anthropic)"
         )
 
     if model_override:
@@ -45,7 +48,20 @@ def build_provider(
 
     if resolved == "mock":
         return MockProvider(config)
+    if resolved == "anthropic":
+        if config.api_key_env == "OPENAI_API_KEY":
+            config = ProviderConfig(
+                name=config.name or "anthropic",
+                responses=config.responses,
+                default_response=config.default_response,
+                model=config.model,
+                base_url=config.base_url,
+                temperature=config.temperature,
+                timeout=config.timeout,
+                api_key_env="ANTHROPIC_API_KEY",
+            )
+        return AnthropicProvider(config)
     return OpenAICompatProvider(config)
 
 
-__all__ = ["Provider", "MockProvider", "OpenAICompatProvider", "build_provider"]
+__all__ = ["Provider", "MockProvider", "OpenAICompatProvider", "AnthropicProvider", "build_provider"]
