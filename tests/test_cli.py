@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from prompttest.cli import main
+from prompttest.errors import ProviderError
 from prompttest.providers.mock import MockProvider
 
 
@@ -689,3 +690,118 @@ cases:
     assert "missing template variable: name" in capsys.readouterr().err
     assert main(["lint", str(path), "--filter", "absent"]) == 2
     assert "No cases match filter: 'absent'" in capsys.readouterr().err
+
+def _diff_rows(output):
+    rows = {}
+    for line in output.splitlines():
+        parts = line.split()
+        if len(parts) == 4 and parts[1] in {"pass", "fail", "error", "skip"}:
+            rows[parts[0]] = parts[1:]
+    return rows
+
+
+def _write_diff_suite(tmp_path: Path):
+    prompt_a = tmp_path / "prompt-a.md"
+    prompt_a.write_text("Classify: {{text}}", encoding="utf-8")
+    suite = tmp_path / "tests.yaml"
+    suite.write_text(
+        """name: diff-suite
+prompt: "Classify: {{text}}"
+provider:
+  name: mock
+  default_response: ok
+cases:
+  - name: stays-passing
+    vars: {text: hello}
+    expect: [{equals: ok}]
+  - name: starts-failing
+    vars: {text: urgent}
+    expect: [{equals: ok}]
+  - name: output-changes
+    vars: {text: chatter}
+    expect: [{not_empty: true}]
+""",
+        encoding="utf-8",
+    )
+    return suite, prompt_a
+
+
+def test_diff_identical_templates_exit_zero(tmp_path: Path, capsys):
+    suite = tmp_path / "tests.yaml"
+    suite.write_text(
+        """prompt: "unused {{text}}"
+provider:
+  name: mock
+  default_response: ok
+cases:
+  - name: one
+    vars: {text: a}
+    expect: [{equals: ok}]
+  - name: two
+    vars: {text: b}
+    expect: [{equals: ok}]
+""",
+        encoding="utf-8",
+    )
+    assert main([
+        "diff",
+        "--prompt-a", "Same: {{text}}",
+        "--prompt-b", "Same: {{text}}",
+        str(suite),
+    ]) == 0
+    rows = _diff_rows(capsys.readouterr().out)
+    assert rows == {"one": ["pass", "pass", "same"], "two": ["pass", "pass", "same"]}
+
+
+def test_diff_marks_status_changes_and_exits_one(tmp_path: Path, capsys, monkeypatch):
+    suite, prompt_a = _write_diff_suite(tmp_path)
+
+    def complete(self, prompt, case):
+        if case.name == "starts-failing":
+            return "wrong" if "carefully" in prompt else "ok"
+        if case.name == "output-changes":
+            return "second" if "carefully" in prompt else "first"
+        return "ok"
+
+    monkeypatch.setattr(MockProvider, "complete", complete)
+    assert main([
+        "diff",
+        "--prompt-a", str(prompt_a),
+        "--prompt-b", "Classify carefully: {{text}}",
+        str(suite),
+    ]) == 1
+    rows = _diff_rows(capsys.readouterr().out)
+    assert rows["stays-passing"] == ["pass", "pass", "same"]
+    assert rows["starts-failing"] == ["pass", "fail", "differs"]
+    assert rows["output-changes"] == ["pass", "pass", "differs"]
+
+
+def test_diff_missing_suite_exits_two(tmp_path: Path, capsys):
+    missing = tmp_path / "absent"
+    assert main(["diff", "--prompt-a", "a", "--prompt-b", "b", str(missing)]) == 2
+    assert "Path does not exist" in capsys.readouterr().err
+
+
+def test_diff_provider_error_exits_two(tmp_path: Path, capsys, monkeypatch):
+    suite = tmp_path / "tests.yaml"
+    suite.write_text(
+        """prompt: "unused {{text}}"
+provider:
+  name: mock
+cases:
+  - name: only-a-has-a-reply
+    vars: {text: hello}
+    expect: [{equals: ok}]
+""",
+        encoding="utf-8",
+    )
+
+    def complete(self, prompt, case):
+        if prompt.startswith("A:"):
+            return "ok"
+        raise ProviderError("there is no reply on B")
+
+    monkeypatch.setattr(MockProvider, "complete", complete)
+    assert main(["diff", "--prompt-a", "A: {{text}}", "--prompt-b", "B: {{text}}", str(suite)]) == 2
+    output = capsys.readouterr()
+    assert "only-a-has-a-reply" in output.out and "error" in output.out
