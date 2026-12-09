@@ -8,6 +8,7 @@ import json
 import math
 import sys
 from pathlib import Path
+from typing import NamedTuple
 
 from prompttest import __version__
 from prompttest.errors import PromptTestError, SuiteLoadError
@@ -145,6 +146,13 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Check only cases whose name contains PATTERN, or matches it as a glob "
         "with * and ? (case-sensitive)",
     )
+    lint_cmd.add_argument(
+        "--format",
+        dest="output_format",
+        choices=["text", "json"],
+        default="text",
+        help="Output format (default: text)",
+    )
     lint_cmd.set_defaults(handler=_cmd_lint)
 
     list_cmd = sub.add_parser(
@@ -257,17 +265,54 @@ def _cmd_list(args: argparse.Namespace) -> int:
     return 0
 
 
+class _LintFinding(NamedTuple):
+    """One lint problem, kept structured so text and JSON report the same thing.
+
+    ``problem`` never repeats the path or case name; the text renderer puts those
+    back in the same places the command has always printed them. A suite that
+    fails to load has no case and carries its full message.
+    """
+
+    severity: str
+    file: str
+    case: str | None
+    problem: str
+
+
+def _lint_json_payload(findings: list[_LintFinding]) -> str:
+    payload = [
+        {
+            "file": finding.file,
+            "case": finding.case,
+            "problem": finding.problem,
+            "severity": finding.severity,
+        }
+        for finding in findings
+    ]
+    return json.dumps(payload, indent=2, ensure_ascii=False)
+
+
+def _print_lint_finding(finding: _LintFinding) -> None:
+    if finding.case is None:
+        print(f"{finding.severity}: {finding.problem}", file=sys.stderr)
+        return
+    print(
+        f"{finding.severity}: {finding.file}: case {finding.case!r} {finding.problem}",
+        file=sys.stderr,
+    )
+
+
 def _cmd_lint(args: argparse.Namespace) -> int:
     files = discover_suite_files(_paths_or_cwd(args))
     pattern = args.name_filter
-    errors: list[str] = []
-    warnings: list[str] = []
+    errors: list[_LintFinding] = []
+    warnings: list[_LintFinding] = []
     case_count = 0
     for path in files:
         try:
             suite = load_suite(path)
         except SuiteLoadError as exc:
-            errors.append(str(exc))
+            errors.append(_LintFinding("error", str(path), None, str(exc)))
             continue
         placeholders = set(find_placeholders(suite.prompt_template))
         for case in suite.cases:
@@ -277,8 +322,13 @@ def _cmd_lint(args: argparse.Namespace) -> int:
             missing = sorted(name for name in placeholders if name not in case.vars)
             if missing and not case.skip:
                 errors.append(
-                    f"{path}: case {case.name!r} is missing template "
-                    f"variable{'s' if len(missing) != 1 else ''}: {', '.join(missing)}"
+                    _LintFinding(
+                        "error",
+                        str(path),
+                        case.name,
+                        "is missing template "
+                        f"variable{'s' if len(missing) != 1 else ''}: {', '.join(missing)}",
+                    )
                 )
             if suite.provider.name.strip().lower() == "mock" and not case.skip:
                 has_response = (
@@ -289,15 +339,23 @@ def _cmd_lint(args: argparse.Namespace) -> int:
                 )
                 if not has_response:
                     warnings.append(
-                        f"{path}: case {case.name!r} has no mock response "
-                        "(set `response`, `provider.responses`, or `provider.default_response`)"
+                        _LintFinding(
+                            "warning",
+                            str(path),
+                            case.name,
+                            "has no mock response "
+                            "(set `response`, `provider.responses`, or "
+                            "`provider.default_response`)",
+                        )
                     )
     if errors:
-        for message in errors:
-            print(f"error: {message}", file=sys.stderr)
-        if warnings:
-            for message in warnings:
-                print(f"warning: {message}", file=sys.stderr)
+        if args.output_format == "json":
+            print(_lint_json_payload([*errors, *warnings]))
+            return 2
+        for finding in errors:
+            _print_lint_finding(finding)
+        for finding in warnings:
+            _print_lint_finding(finding)
         print(
             f"prompttest lint: {len(files)} file(s), {case_count} case(s), "
             f"{len(errors)} error(s)",
@@ -306,8 +364,11 @@ def _cmd_lint(args: argparse.Namespace) -> int:
         return 2
     if pattern is not None and case_count == 0:
         raise PromptTestError(f"No cases match filter: {pattern!r}")
-    for message in warnings:
-        print(f"warning: {message}", file=sys.stderr)
+    if args.output_format == "json":
+        print(_lint_json_payload(warnings))
+        return 0
+    for finding in warnings:
+        _print_lint_finding(finding)
     print(f"prompttest lint: {len(files)} file(s), {case_count} case(s) ok")
     return 0
 
