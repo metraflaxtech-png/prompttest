@@ -247,6 +247,7 @@ Each item in `expect` is a mapping of assertion name to value. You can put sever
 | `is_json` | the output (or a fenced `json` code block) is valid JSON |
 | `json_has` | the output is a JSON object and contains the given key/value pairs |
 | `json_schema` | JSON output matches the supported schema subset: `type`, `required`, nested `properties`, and `enum` |
+| `json_path` | the value at a dotted/indexed path equals the given value |
 
 `json_schema` takes a schema object or a JSON string containing one:
 
@@ -270,6 +271,19 @@ draft implementation: other validation keywords, such as `items`, `$ref` and
 select a dialect or add validation. Invalid output/schema fails the assertion
 with a diagnostic, rather than erroring the case. No dependency is added.
 
+`json_path` checks one nested value instead of the whole object. The path is a
+dotted key list with non-negative `[index]` groups:
+
+```yaml
+expect:
+  - json_path: {path: "user.roles[0]", equals: "admin"}
+```
+
+Keys may follow an index (`[0].id`) and indexes may follow each other
+(`rows[0][1]`). Values compare as JSON, so `true` is not `1`. A path that is
+malformed, missing from the output, or resolves to a different value fails the
+assertion with a diagnostic; so does output that is not JSON.
+
 ## Commands
 
 ```bash
@@ -280,6 +294,7 @@ prompttest run --reporter json
 prompttest run --reporter junit
 prompttest run --reporter html > report.html  # self-contained page for CI artifacts
 prompttest run --reporter markdown > report.md  # Markdown summary for PRs or $GITHUB_STEP_SUMMARY (alias: md)
+prompttest run --reporter junit --output out/report.xml  # write the report to a file; the summary stays on the terminal
 prompttest run -v                  # include prompt and output in the pretty report
 prompttest run --quiet             # pretty: failures/errors and summary only (--verbose wins)
 prompttest run --fail-fast         # stop after the first failing case
@@ -300,6 +315,13 @@ with no failures or errors in the pretty reporter. An all-passing run prints
 only the summary. `--verbose` takes precedence when both are passed. JSON,
 JUnit, HTML, and Markdown output are unchanged by `--quiet`.
 
+`--output FILE` writes the reporter's output to `FILE` as UTF-8 instead of
+stdout, creating parent directories when needed, and prints only the summary
+line to the terminal. The file receives exactly what the same command would
+have printed, so `--quiet` and `--verbose` affect it the same way. If the path
+cannot be written (a directory in the way, permissions), the command exits `2`
+with `prompttest: Cannot write FILE: ...` on stderr. Exit codes are unchanged.
+
 When you pass a directory, prompttest searches it (skipping `.git`, virtualenvs, and similar) for `prompttest.yaml`, `tests.yaml`, and `*.prompttest.yaml`.
 
 Exit codes: `0` all cases passed (skipped cases are allowed), `1` one or more assertions failed, `2` a suite failed to load or a case errored (missing variable, missing mock response, API error).
@@ -317,7 +339,14 @@ A GitHub Actions job that stays hermetic:
   run: |
     pip install .
     prompttest lint examples
-    prompttest run examples --reporter junit > prompttest-junit.xml
+    prompttest run examples --reporter junit --output prompttest-junit.xml
+
+- name: Upload the report
+  if: always()
+  uses: actions/upload-artifact@v4
+  with:
+    name: prompttest-report
+    path: prompttest-junit.xml
 ```
 
 This repository's [CI workflow](.github/workflows/ci.yml) runs the unit tests and the example suites on Python 3.10–3.13.
@@ -348,7 +377,7 @@ Thanks to everyone who has contributed:
 - [@mangeshraut712](https://github.com/mangeshraut712) — per-case YAML `timeout`, `--quiet` pretty reports and the `json_schema` assertion
 - [@Abdulrehman1978](https://github.com/Abdulrehman1978) — skip reasons for cases
 - [@dongheun89](https://github.com/dongheun89) — tag cases and select them with `--tag`, `--filter` by case name, `${ENV}` interpolation in suites, and `repeat` with `pass_threshold`
-- [@juanjopolo25](https://github.com/juanjopolo25) — the `not_regex` assertion
+- [@juanjopolo25](https://github.com/juanjopolo25) — the `not_regex` and `json_path` assertions and the `--output FILE` option
 
 ## License
 
