@@ -302,6 +302,7 @@ prompttest run --fail-fast         # stop after the first failing case
 prompttest run --filter login      # only cases whose name contains "login" (alias: -k)
 prompttest run -k "login-*"        # glob with * and ? instead of a substring
 prompttest lint --filter login     # check only the selected cases
+prompttest lint --format json      # findings as one JSON array: {file, case, problem, severity}
 prompttest lint [paths...]         # validate suites without calling a model
 prompttest list [paths...]         # list discovered suites and cases without calling a model
 prompttest list --reporter json    # machine-readable JSON array of {suite, path, cases}
@@ -326,6 +327,8 @@ When you pass a directory, prompttest searches it (skipping `.git`, virtualenvs,
 Exit codes: `0` all cases passed (skipped cases are allowed), `1` one or more assertions failed, `2` a suite failed to load or a case errored (missing variable, missing mock response, API error).
 
 `prompttest lint` also checks that every `{{variable}}` is present in each case's `vars`, and warns if a mock case has no canned response.
+
+`prompttest lint --format json` prints the same findings as one JSON array on stdout instead of text. Each item has `file`, `case` (null when a suite fails to load), `problem`, and `severity` (`error` or `warning`); a clean run prints `[]`. Exit codes are unchanged: `0` when clean (warnings included), `2` when there are errors.
 
 ## Use it in CI
 
@@ -374,7 +377,7 @@ Thanks to everyone who has contributed:
 - [@mangeshraut712](https://github.com/mangeshraut712) — per-case YAML `timeout`, `--quiet` pretty reports and the `json_schema` assertion
 - [@Abdulrehman1978](https://github.com/Abdulrehman1978) — skip reasons for cases
 - [@dongheun89](https://github.com/dongheun89) — tag cases and select them with `--tag`, `--filter` by case name, `${ENV}` interpolation in suites, and `repeat` with `pass_threshold`
-- [@juanjopolo25](https://github.com/juanjopolo25) — the `not_regex` and `json_path` assertions and the `--output FILE` option
+- [@juanjopolo25](https://github.com/juanjopolo25) — the `not_regex` and `json_path` assertions, the `--output FILE` option, and `lint --format json`
 
 ## License
 

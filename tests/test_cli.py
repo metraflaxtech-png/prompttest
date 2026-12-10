@@ -227,6 +227,123 @@ cases:
     assert "missing template variable: name" in err
 
 
+def test_lint_json_matches_text_findings(tmp_path: Path, capsys):
+    path = tmp_path / "prompttest.yaml"
+    path.write_text(
+        """
+prompt: "Hello {{name}}"
+provider:
+  name: mock
+  default_response: "ok"
+cases:
+  - name: missing-var
+    expect:
+      - contains: ok
+""",
+        encoding="utf-8",
+    )
+    assert main(["lint", str(path)]) == 2
+    human = capsys.readouterr().err.strip().splitlines()
+    assert len(human) == 2
+    assert human[0].startswith("error: ")
+
+    assert main(["lint", str(path), "--format", "json"]) == 2
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    payload = json.loads(captured.out)
+    assert payload == [
+        {
+            "file": str(path),
+            "case": "missing-var",
+            "problem": "is missing template variable: name",
+            "severity": "error",
+        }
+    ]
+    finding = payload[0]
+    assert human[0] == (
+        f"error: {finding['file']}: case {finding['case']!r} {finding['problem']}"
+    )
+
+
+def test_lint_json_clean_prints_empty_list(tmp_path: Path, capsys):
+    path = tmp_path / "prompttest.yaml"
+    path.write_text(
+        """
+prompt: "Hello {{name}}"
+provider:
+  name: mock
+  default_response: "ok"
+cases:
+  - name: greeting
+    vars: {name: Ada}
+    expect:
+      - contains: ok
+""",
+        encoding="utf-8",
+    )
+    assert main(["lint", str(path), "--format", "json"]) == 0
+    captured = capsys.readouterr()
+    assert json.loads(captured.out) == []
+    assert captured.err == ""
+
+    assert main(["lint", str(path)]) == 0
+    assert capsys.readouterr().out == "prompttest lint: 1 file(s), 1 case(s) ok\n"
+
+
+def test_lint_json_reports_warnings_without_failing(tmp_path: Path, capsys):
+    path = tmp_path / "prompttest.yaml"
+    path.write_text(
+        """
+prompt: "Go"
+provider:
+  name: mock
+cases:
+  - name: no-response
+    expect:
+      - contains: ok
+""",
+        encoding="utf-8",
+    )
+    assert main(["lint", str(path), "--format", "json"]) == 0
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    assert json.loads(captured.out) == [
+        {
+            "file": str(path),
+            "case": "no-response",
+            "problem": "has no mock response "
+            "(set `response`, `provider.responses`, or `provider.default_response`)",
+            "severity": "warning",
+        }
+    ]
+
+
+def test_lint_json_reports_suite_load_errors(tmp_path: Path, capsys):
+    path = tmp_path / "prompttest.yaml"
+    path.write_text("name: [broken", encoding="utf-8")
+    assert main(["lint", str(path), "--format", "json"]) == 2
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    payload = json.loads(captured.out)
+    assert len(payload) == 1
+    assert payload[0]["file"] == str(path)
+    assert payload[0]["case"] is None
+    assert payload[0]["severity"] == "error"
+    assert "Invalid YAML" in payload[0]["problem"]
+
+
+@pytest.mark.parametrize("bad_value", ["yaml", "JSON", ""])
+def test_lint_rejects_invalid_format(tmp_path: Path, capsys, bad_value: str):
+    (tmp_path / "prompttest.yaml").write_text(
+        "prompt: go\ncases:\n  - name: one\n    expect: []\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(SystemExit) as exc:
+        main(["lint", str(tmp_path), "--format", bad_value])
+    assert exc.value.code == 2
+    assert "invalid choice" in capsys.readouterr().err
+
+
 def test_version(capsys):
     try:
         main(["--version"])
