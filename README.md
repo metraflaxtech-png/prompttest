@@ -378,6 +378,7 @@ Thanks to everyone who has contributed:
 - [@Abdulrehman1978](https://github.com/Abdulrehman1978) — skip reasons for cases
 - [@dongheun89](https://github.com/dongheun89) — tag cases and select them with `--tag`, `--filter` by case name, `${ENV}` interpolation in suites, and `repeat` with `pass_threshold`
 - [@juanjopolo25](https://github.com/juanjopolo25) — the `not_regex` and `json_path` assertions, the `--output FILE` option, and `lint --format json`
+- [@hasan2733](https://github.com/hasan2733) — the `contains_ignore_case` assertion
 
 ## License
 
