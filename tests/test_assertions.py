@@ -239,3 +239,20 @@ def test_json_path_uses_json_equality_not_python_boolean_equality():
     _fail('json_path', '{"flag": true}', {'path': 'flag', 'equals': 1}, match='expected 1, got True')
     _ok('json_path', '{"flag": 1.0}', {'path': 'flag', 'equals': 1})
     _ok('json_path', '{"user": {"id": 3}}', {'path': 'user', 'equals': {'id': 3}})
+
+
+def test_similar_to_pass_and_default_threshold():
+    _ok('similar_to', '  hello world!  ', {'text': 'hello world'})
+    _ok('similar_to', 'hello there', {'text': 'hello world', 'min_ratio': 0.5})
+
+
+def test_similar_to_fail_shows_ratio_and_preview():
+    _fail('similar_to', 'completely different', {'text': 'hello world'}, match='similarity ')
+    _fail('similar_to', 'completely different', {'text': 'hello world'}, match='completely different')
+
+
+def test_similar_to_invalid_input_and_min_ratio():
+    _fail('similar_to', 'hello', 'hello', match='similar_to expects a mapping')
+    _fail('similar_to', 'hello', {}, match='similar_to expects a mapping')
+    for bad_ratio in (-0.1, 1.1, '0.8', True, None):
+        _fail('similar_to', 'hello', {'text': 'hello', 'min_ratio': bad_ratio}, match='min_ratio must be a number between 0 and 1')

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import difflib
 import json
 import re
 from collections.abc import Callable
@@ -226,6 +227,42 @@ def _equals_ignore_case(output: str, value: Any) -> AssertionResult:
         "equals_ignore_case",
         False,
         f"expected {expected!r} (ignore case), got {actual!r}",
+    )
+
+
+def _similar_to(output: str, value: Any) -> AssertionResult:
+    if not isinstance(value, dict) or "text" not in value:
+        return AssertionResult(
+            "similar_to",
+            False,
+            "similar_to expects a mapping with `text` (and optional `min_ratio`), "
+            "e.g. `{text: 'hello world', min_ratio: 0.8}`",
+        )
+    min_ratio = value.get("min_ratio", 0.8)
+    if (
+        isinstance(min_ratio, bool)
+        or not isinstance(min_ratio, (int, float))
+        or not (0.0 <= float(min_ratio) <= 1.0)
+    ):
+        return AssertionResult(
+            "similar_to",
+            False,
+            f"min_ratio must be a number between 0 and 1, got {min_ratio!r}",
+        )
+    expected = _as_str(value["text"]).strip()
+    actual = output.strip()
+    ratio = difflib.SequenceMatcher(None, actual, expected).ratio()
+    threshold = float(min_ratio)
+    if ratio >= threshold:
+        return AssertionResult(
+            "similar_to",
+            True,
+            f"similarity {ratio:.2f} >= {threshold:.2f}",
+        )
+    return AssertionResult(
+        "similar_to",
+        False,
+        f"similarity {ratio:.2f} < {threshold:.2f} for output: {_preview(actual)!r}",
     )
 
 
@@ -612,6 +649,7 @@ _ASSERTIONS: dict[str, Callable[[str, Any], AssertionResult]] = {
     "equals": _equals,
     "equals_exact": _equals_exact,
     "equals_ignore_case": _equals_ignore_case,
+    "similar_to": _similar_to,
     "starts_with": _starts_with,
     "ends_with": _ends_with,
     "min_chars": _min_chars,

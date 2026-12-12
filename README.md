@@ -240,6 +240,7 @@ Each item in `expect` is a mapping of assertion name to value. You can put sever
 | `equals` | the output equals the value, ignoring leading and trailing whitespace |
 | `equals_exact` | the output equals the value with no stripping |
 | `equals_ignore_case` | like `equals`, case-insensitive |
+| `similar_to` | SequenceMatcher similarity ratio against `text` meets `min_ratio` (default `0.8`) |
 | `starts_with` / `ends_with` | the output starts or ends with the value (leading/trailing whitespace allowed) |
 | `min_chars` / `max_chars` | character-length bounds |
 | `min_words` / `max_words` | whitespace-separated word-count bounds |
