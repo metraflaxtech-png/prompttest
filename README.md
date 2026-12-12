@@ -244,6 +244,7 @@ Each item in `expect` is a mapping of assertion name to value. You can put sever
 | `starts_with` / `ends_with` | the output starts or ends with the value (leading/trailing whitespace allowed) |
 | `min_chars` / `max_chars` | character-length bounds |
 | `min_words` / `max_words` | whitespace-separated word-count bounds |
+| `min_lines` / `max_lines` | line-count bounds (a trailing newline does not add a line) |
 | `not_empty` | `true` requires a non-empty stripped output; `false` requires empty |
 | `one_of` | the stripped output is exactly one of the listed strings |
 | `is_json` | the output (or a fenced `json` code block) is valid JSON |

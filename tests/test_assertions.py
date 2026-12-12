@@ -101,6 +101,21 @@ def test_length_and_word_counts():
     _fail("max_words", "one two three", 2)
 
 
+def test_line_counts():
+    _ok("min_lines", "one\ntwo", 2)
+    _fail("min_lines", "one", 2, match="at least 2")
+    _ok("max_lines", "one\ntwo", 2)
+    _fail("max_lines", "one\ntwo\nthree", 2, match="at most 2")
+    # A trailing newline does not add an empty line.
+    _ok("min_lines", "one\n", 1)
+    _ok("max_lines", "one\ntwo\n", 2)
+    _ok("max_lines", "", 0)
+    _fail("min_lines", "one", "two", match="expects an integer")
+    _fail("max_lines", "one", "two", match="expects an integer")
+    _fail("min_lines", "one", -1, match="non-negative")
+    _fail("max_lines", "one", -1, match="non-negative")
+
+
 def test_not_empty_and_one_of():
     _ok("not_empty", "x", True)
     _fail("not_empty", "  ", True, match="empty")
