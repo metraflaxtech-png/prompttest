@@ -301,6 +301,8 @@ prompttest run --quiet             # pretty: failures/errors and summary only (-
 prompttest run --fail-fast         # stop after the first failing case
 prompttest run --filter login      # only cases whose name contains "login" (alias: -k)
 prompttest run -k "login-*"        # glob with * and ? instead of a substring
+prompttest diff --prompt-a prompt.md --prompt-b prompt-v2.md examples/classify
+prompttest diff --prompt-a "Classify: {{text}}" --prompt-b "Reply with a label: {{text}}" examples/classify
 prompttest lint --filter login     # check only the selected cases
 prompttest lint --format json      # findings as one JSON array: {file, case, problem, severity}
 prompttest lint [paths...]         # validate suites without calling a model
@@ -325,6 +327,8 @@ with `prompttest: Cannot write FILE: ...` on stderr. Exit codes are unchanged.
 When you pass a directory, prompttest searches it (skipping `.git`, virtualenvs, and similar) for `prompttest.yaml`, `tests.yaml`, and `*.prompttest.yaml`.
 
 Exit codes: `0` all cases passed (skipped cases are allowed), `1` one or more assertions failed, `2` a suite failed to load or a case errored (missing variable, missing mock response, API error).
+
+`prompttest diff` loads the suites the same way as `run`, runs every case once with each template through the suite's provider, and prints the case name, its status on A and B, and whether the raw outputs differ. Exit codes for `diff`: `0` every case has the same status on A and B, `1` at least one status changed, `2` a suite failed to load or a case errored. `--prompt-a` and `--prompt-b` accept a path to an existing file or an inline template string.
 
 `prompttest lint` also checks that every `{{variable}}` is present in each case's `vars`, and warns if a mock case has no canned response.
 
