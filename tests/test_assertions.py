@@ -101,6 +101,23 @@ def test_length_and_word_counts():
     _fail("max_words", "one two three", 2)
 
 
+def test_max_lines():
+    _ok("max_lines", "one\ntwo", 2)
+    _fail("max_lines", "one\ntwo\nthree", 2, match="at most 2")
+    _ok("max_lines", "one\ntwo\n", 2)
+    _ok("max_lines", "", 0)
+
+
+def test_max_lines_rejects_invalid_values():
+    for value in ("not-an-integer", None, []):
+        _fail(
+            "max_lines",
+            "one",
+            value,
+            match="expects an integer",
+        )
+
+
 def test_not_empty_and_one_of():
     _ok("not_empty", "x", True)
     _fail("not_empty", "  ", True, match="empty")

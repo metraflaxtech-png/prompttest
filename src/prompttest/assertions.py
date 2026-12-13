@@ -348,6 +348,24 @@ def _max_words(output: str, value: Any) -> AssertionResult:
     )
 
 
+def _max_lines(output: str, value: Any) -> AssertionResult:
+    try:
+        maximum = int(value)
+    except (TypeError, ValueError):
+        return AssertionResult("max_lines", False, "max_lines expects an integer")
+
+    count = len(output.splitlines())
+
+    if count <= maximum:
+        return AssertionResult("max_lines", True, f"{count} line(s) <= {maximum}")
+
+    return AssertionResult(
+        "max_lines",
+        False,
+        f"output has {count} line(s); expected at most {maximum}",
+    )
+
+
 def _not_empty(output: str, value: Any) -> AssertionResult:
     should_be_nonempty = bool(value)
     empty = output.strip() == ""
@@ -656,6 +674,7 @@ _ASSERTIONS: dict[str, Callable[[str, Any], AssertionResult]] = {
     "max_chars": _max_chars,
     "min_words": _min_words,
     "max_words": _max_words,
+    "max_lines": _max_lines,
     "not_empty": _not_empty,
     "one_of": _one_of,
     "is_json": _is_json,
