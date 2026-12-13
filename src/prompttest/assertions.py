@@ -366,6 +366,21 @@ def _max_lines(output: str, value: Any) -> AssertionResult:
     )
 
 
+def _min_lines(output: str, value: Any) -> AssertionResult:
+    try:
+        minimum = int(value)
+    except (TypeError, ValueError):
+        return AssertionResult("min_lines", False, "min_lines expects an integer")
+    count = len(output.splitlines())
+    if count >= minimum:
+        return AssertionResult("min_lines", True, f"{count} line(s) >= {minimum}")
+    return AssertionResult(
+        "min_lines",
+        False,
+        f"output has {count} line(s); expected at least {minimum}",
+    )
+
+
 def _not_empty(output: str, value: Any) -> AssertionResult:
     should_be_nonempty = bool(value)
     empty = output.strip() == ""
@@ -675,6 +690,7 @@ _ASSERTIONS: dict[str, Callable[[str, Any], AssertionResult]] = {
     "min_words": _min_words,
     "max_words": _max_words,
     "max_lines": _max_lines,
+    "min_lines": _min_lines,
     "not_empty": _not_empty,
     "one_of": _one_of,
     "is_json": _is_json,

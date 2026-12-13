@@ -118,6 +118,23 @@ def test_max_lines_rejects_invalid_values():
         )
 
 
+def test_min_lines():
+    _ok("min_lines", "one\ntwo", 2)
+    _fail("min_lines", "one", 2, match="at least 2")
+    _ok("min_lines", "one\ntwo\n", 2)
+    _ok("min_lines", "", 0)
+
+
+def test_min_lines_rejects_invalid_values():
+    for value in ("not-an-integer", None, []):
+        _fail(
+            "min_lines",
+            "one",
+            value,
+            match="expects an integer",
+        )
+
+
 def test_not_empty_and_one_of():
     _ok("not_empty", "x", True)
     _fail("not_empty", "  ", True, match="empty")
