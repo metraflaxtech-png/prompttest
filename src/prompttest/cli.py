@@ -375,7 +375,12 @@ def _cmd_lint(args: argparse.Namespace) -> int:
 
 def _cmd_init(args: argparse.Namespace) -> int:
     directory = Path(args.directory)
-    directory.mkdir(parents=True, exist_ok=True)
+    if directory.exists() and not directory.is_dir():
+        raise SuiteLoadError(f"{directory}: not a directory")
+    try:
+        directory.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        raise SuiteLoadError(f"{directory}: cannot create directory: {exc}") from exc
     suite_path = directory / "prompttest.yaml"
     prompt_path = directory / "prompt.md"
     if not args.force:

@@ -133,6 +133,26 @@ def test_run_json_reporter_examples():
     assert main(["run", "examples", "--reporter", "pretty"]) == 0
 
 
+def test_init_reports_existing_file_target(tmp_path: Path, capsys):
+    target = tmp_path / "notes.txt"
+    target.write_text("keep me", encoding="utf-8")
+
+    assert main(["init", str(target)]) == 2
+
+    assert f"{target}: not a directory" in capsys.readouterr().err
+    assert target.read_text(encoding="utf-8") == "keep me"
+
+
+def test_init_reports_file_in_parent_path(tmp_path: Path, capsys):
+    blocker = tmp_path / "notes.txt"
+    blocker.write_text("keep me", encoding="utf-8")
+
+    assert main(["init", str(blocker / "suite")]) == 2
+
+    assert "cannot create directory" in capsys.readouterr().err
+    assert blocker.read_text(encoding="utf-8") == "keep me"
+
+
 def test_init_and_run(tmp_path: Path, capsys, monkeypatch):
     monkeypatch.chdir(tmp_path)
     assert main(["init"]) == 0
