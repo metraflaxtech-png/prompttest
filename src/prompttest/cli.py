@@ -348,6 +348,12 @@ def _cmd_lint(args: argparse.Namespace) -> int:
                             "`provider.default_response`)",
                         )
                     )
+    if not errors and pattern is not None and case_count == 0:
+        problem = f"No cases match filter: {pattern!r}"
+        if args.output_format == "text":
+            raise PromptTestError(problem)
+        # The filter applies across all suites, so no single file or case is at fault.
+        errors.append(_LintFinding("error", "", None, problem))
     if errors:
         if args.output_format == "json":
             print(_lint_json_payload([*errors, *warnings]))
@@ -362,8 +368,6 @@ def _cmd_lint(args: argparse.Namespace) -> int:
             file=sys.stderr,
         )
         return 2
-    if pattern is not None and case_count == 0:
-        raise PromptTestError(f"No cases match filter: {pattern!r}")
     if args.output_format == "json":
         print(_lint_json_payload(warnings))
         return 0

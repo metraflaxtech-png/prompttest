@@ -338,6 +338,8 @@ Exit codes: `0` all cases passed (skipped cases are allowed), `1` one or more as
 
 `prompttest lint --format json` prints the same findings as one JSON array on stdout instead of text. Each item has `file`, `case` (null when a suite fails to load), `problem`, and `severity` (`error` or `warning`); a clean run prints `[]`. Exit codes are unchanged: `0` when clean (warnings included), `2` when there are errors.
 
+If `--filter` matches no cases across the suites, `prompttest lint --format json` reports one error with `file` set to `""` and `case` set to `null`. The command exits with code `2`.
+
 ## Use it in CI
 
 A GitHub Actions job that stays hermetic:

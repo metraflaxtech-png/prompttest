@@ -378,10 +378,25 @@ cases:
     ]
 
 
-def test_lint_json_reports_suite_load_errors(tmp_path: Path, capsys):
+def test_lint_json_reports_unmatched_filter(filter_suite: Path, capsys):
+    assert main(["lint", str(filter_suite), "--format", "json", "--filter", "missing"]) == 2
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    assert json.loads(captured.out) == [
+        {
+            "file": "",
+            "case": None,
+            "problem": "No cases match filter: 'missing'",
+            "severity": "error",
+        }
+    ]
+
+
+@pytest.mark.parametrize("extra", [[], ["--filter", "missing"]])
+def test_lint_json_reports_suite_load_errors(tmp_path: Path, capsys, extra: list[str]):
     path = tmp_path / "prompttest.yaml"
     path.write_text("name: [broken", encoding="utf-8")
-    assert main(["lint", str(path), "--format", "json"]) == 2
+    assert main(["lint", str(path), "--format", "json", *extra]) == 2
     captured = capsys.readouterr()
     assert captured.err == ""
     payload = json.loads(captured.out)
