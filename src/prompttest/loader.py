@@ -292,7 +292,7 @@ def _load_external_rows(source: Path, suite_path: Path) -> list[dict[str, Any]]:
                     rows.append(row)
 
         elif source.suffix.lower() == ".csv":
-            with source.open(encoding="utf-8", newline="") as file:
+            with source.open(encoding="utf-8-sig", newline="") as file:
                 reader = csv.DictReader(file, strict=True)
 
                 if not reader.fieldnames or any(

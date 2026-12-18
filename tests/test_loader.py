@@ -232,6 +232,28 @@ cases:
     ]
 
 
+def test_loads_csv_rows_with_utf8_bom(tmp_path: Path):
+    (tmp_path / "cases.csv").write_bytes(
+        b"\xef\xbb\xbfcity,response\nParis,Hello Paris\n"
+    )
+    path = _write(
+        tmp_path / "tests.yaml",
+        """prompt: "Greet {{city}}"
+cases:
+  - from: cases.csv
+    name: "greet-{row}"
+    expect:
+      - equals: "Hello {{city}}"
+""",
+    )
+
+    suite = load_suite(path)
+
+    assert list(suite.cases[0].vars) == ["city", "response"]
+    assert suite.cases[0].vars["city"] == "Paris"
+    assert suite.cases[0].expect == [{"equals": "Hello Paris"}]
+
+
 def test_external_row_responses_run_as_mock_fixtures(tmp_path: Path):
     _write(tmp_path / "cases.jsonl", '{"value": "alpha", "response": "alpha"}\n')
     path = _write(
