@@ -1,0 +1,9 @@
+name: invoice-status
+prompt_file: prompt.md
+provider:
+  name: mock
+cases:
+  - name: invoice-{id}
+    from: cases.jsonl
+    expect:
+      - equals: "{{expected}}"

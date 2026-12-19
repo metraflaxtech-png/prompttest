@@ -155,6 +155,8 @@ every case expanded from that JSONL or CSV file.
 
 ### Data-driven cases
 
+Try the [invoice example](examples/data-driven/) with prompttest run examples/data-driven. Both rows use the same assertion. Change the second mock response to paid to see just the partial payment case fail. No API key is needed.
+
 When many cases share the same assertions and only differ in variables (or a mock reply), load rows from a JSONL or CSV file. Paths are relative to the suite file.
 
 ```yaml

@@ -1,0 +1,2 @@
+{"id":"settled","message":"Payment received in full.","expected":"paid","response":"paid"}
+{"id":"partial","message":"Deposit received. Balance due Friday.","expected":"pending","response":"pending"}
