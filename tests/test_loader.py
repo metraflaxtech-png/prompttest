@@ -634,3 +634,23 @@ cases:
     expect: []
 """)
     assert load_suite(path).cases[0].vars == {}
+
+
+@pytest.mark.parametrize(
+    "csv_data, line",
+    [
+        ('"unfinished header\n', 1),
+        ('name,response\nalpha,"one\ntwo"\n\nbeta,"bad\nfield\n', 5),
+        ('name,response\nalpha,"reply"x\n', 2),
+    ],
+)
+def test_csv_parse_error_reports_record_start(tmp_path, csv_data, line):
+    source = _write(tmp_path / "cases.csv", csv_data)
+    path = _write(
+        tmp_path / "tests.yaml",
+        "prompt: hi\ncases:\n  - from: cases.csv\n    expect:\n      - contains: hi\n",
+    )
+
+    with pytest.raises(SuiteLoadError) as exc:
+        load_suite(path)
+    assert f"Cannot read external cases file {source}:{line}:" in str(exc.value)

@@ -303,6 +303,7 @@ def _load_external_rows(source: Path, suite_path: Path) -> list[dict[str, Any]]:
 
         elif source.suffix.lower() == ".csv":
             with source.open(encoding="utf-8-sig", newline="") as file:
+                row_number = 1  # The header is also a CSV record.
                 reader = csv.reader(file, strict=True)
                 fieldnames = next(reader, [])
 
@@ -342,7 +343,11 @@ def _load_external_rows(source: Path, suite_path: Path) -> list[dict[str, Any]]:
                 f"{suite_path}: unsupported external cases format: {source.suffix}"
             )
 
-    except (OSError, UnicodeError, csv.Error) as exc:
+    except csv.Error as exc:
+        raise SuiteLoadError(
+            f"Cannot read external cases file {source}:{row_number}: {exc}"
+        ) from exc
+    except (OSError, UnicodeError) as exc:
         raise SuiteLoadError(
             f"Cannot read external cases file {source}: {exc}"
         ) from exc
