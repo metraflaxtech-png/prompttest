@@ -558,7 +558,10 @@ def _parse_yaml(output: str) -> Any:
 
 
 def _is_yaml(output: str, value: Any) -> AssertionResult:
-    should_be_yaml = bool(value)
+    if not isinstance(value, bool):
+        return AssertionResult(
+            "is_yaml", False, f"is_yaml expects a boolean (true/false), got {value!r}"
+        )
     try:
         _parse_yaml(output)
         is_yaml = True
@@ -566,19 +569,22 @@ def _is_yaml(output: str, value: Any) -> AssertionResult:
     except (yaml.YAMLError, ValueError, RecursionError) as exc:
         is_yaml = False
         error = str(exc)
-    if should_be_yaml and not is_yaml:
+    if value and not is_yaml:
         return AssertionResult(
             "is_yaml",
             False,
             f"output is not valid YAML ({error}): {_preview(output)!r}",
         )
-    if not should_be_yaml and is_yaml:
+    if not value and is_yaml:
         return AssertionResult("is_yaml", False, "expected output not to be valid YAML")
     return AssertionResult("is_yaml", True, "ok")
 
 
 def _is_json(output: str, value: Any) -> AssertionResult:
-    should_be_json = bool(value)
+    if not isinstance(value, bool):
+        return AssertionResult(
+            "is_json", False, f"is_json expects a boolean (true/false), got {value!r}"
+        )
     try:
         json.loads(_strip_json_candidate(output), parse_constant=_refuse_json_constant)
         is_json = True
@@ -586,13 +592,13 @@ def _is_json(output: str, value: Any) -> AssertionResult:
     except ValueError as exc:
         is_json = False
         error = str(exc)
-    if should_be_json and not is_json:
+    if value and not is_json:
         return AssertionResult(
             "is_json",
             False,
             f"output is not valid JSON ({error}): {_preview(output)!r}",
         )
-    if not should_be_json and is_json:
+    if not value and is_json:
         return AssertionResult("is_json", False, "expected output not to be valid JSON")
     return AssertionResult("is_json", True, "ok")
 

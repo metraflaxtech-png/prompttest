@@ -273,10 +273,10 @@ Each item in `expect` is a mapping of assertion name to value. You can put sever
 | `not_empty` | `true` requires a non-empty stripped output; `false` requires empty |
 | `one_of` | the stripped output is exactly one of the listed strings |
 | `not_one_of` | the stripped output is none of the listed strings |
-| `is_json` | the output (or a fenced `json` code block) is valid JSON |
+| `is_json` | `true` requires valid JSON (plain or fenced with `json`), `false` requires invalid JSON. Use unquoted booleans. |
 | `is_boolean` | the stripped output is exactly `yes`, `no`, `true`, or `false` (case-insensitive) with `true`, or is none of them with `false` |
 | `is_number` | the stripped output is a finite decimal number (`true`), or is not one (`false`) |
-| `is_yaml` | the output (or a fenced `yaml`/`yml` code block) parses with `yaml.safe_load` |
+| `is_yaml` | `true` requires `yaml.safe_load` to parse the output (plain or fenced with `yaml`/`yml`), `false` requires parsing to fail. Use unquoted booleans. |
 | `json_has` | the output is a JSON object and contains the given key/value pairs |
 | `json_schema` | JSON output matches the supported schema subset: `type`, `required`, nested `properties`, and `enum` |
 | `json_path` | the value at a dotted/indexed path equals the given value |

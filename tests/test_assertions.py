@@ -413,3 +413,9 @@ def test_is_yaml_treats_a_loader_error_as_not_yaml():
 def test_is_yaml_keeps_leading_indentation_when_unfenced():
     _fail("is_yaml", "  name: build\nsteps:\n  - run\n", True)
     _ok("is_yaml", "  name: build\nsteps:\n  - run\n", False)
+
+
+@pytest.mark.parametrize("name", ["is_json", "is_yaml"])
+@pytest.mark.parametrize("value", ["false", 1, 0, None, [], {}])
+def test_structured_output_requires_boolean_setting(name, value):
+    _fail(name, "{}", value, match="expects a boolean")
