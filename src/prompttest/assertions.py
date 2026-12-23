@@ -531,7 +531,7 @@ def _parse_json(output: str) -> Any:
     last_error: json.JSONDecodeError | None = None
     for candidate in candidates:
         try:
-            return json.loads(candidate)
+            return json.loads(candidate, parse_constant=_refuse_json_constant)
         except json.JSONDecodeError as exc:
             last_error = exc
     assert last_error is not None
@@ -661,7 +661,7 @@ def _json_has(output: str, value: Any) -> AssertionResult:
         )
     try:
         parsed = _parse_json(output)
-    except json.JSONDecodeError as exc:
+    except ValueError as exc:
         return AssertionResult(
             "json_has",
             False,
@@ -847,7 +847,7 @@ def _json_path(output: str, value: Any) -> AssertionResult:
         return AssertionResult("json_path", False, f"invalid json_path {path!r}: {exc}")
     try:
         parsed = _parse_json(output)
-    except (json.JSONDecodeError, RecursionError) as exc:
+    except (ValueError, RecursionError) as exc:
         return AssertionResult(
             "json_path",
             False,

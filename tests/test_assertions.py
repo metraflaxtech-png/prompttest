@@ -244,6 +244,18 @@ def test_json_has():
     _fail("json_has", "[1, 2]", {"a": 1}, match="JSON object")
 
 
+@pytest.mark.parametrize("constant", ["NaN", "Infinity", "-Infinity"])
+@pytest.mark.parametrize(("assertion", "expected"), [
+    ("json_has", {"item": "desk"}),
+    ("json_path", {"path": "item", "equals": "desk"}),
+])
+def test_json_lookup_rejects_nonstandard_constants(constant, assertion, expected):
+    output = f'{{"item": "desk", "score": {constant}}}'
+    _fail(assertion, output, expected, match=f"nonstandard JSON constant {constant}")
+    quoted_output = f'{{"item": "desk", "score": "{constant}"}}'
+    _ok(assertion, quoted_output, expected)
+
+
 def test_unknown_assertion_and_empty_expect():
     results = run_assertions("x", [{"nope": 1}])
     assert not results[0].passed

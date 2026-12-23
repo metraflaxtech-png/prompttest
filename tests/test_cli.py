@@ -688,6 +688,48 @@ cases:
     assert exit_code == (0 if valid else 1)
 
 
+@pytest.mark.parametrize(
+    ("output", "valid"),
+    [
+        ('{"item": "NaN", "score": NaN}', False),
+        ('{"item": "NaN", "score": Infinity}', False),
+        ('```json\n{"item": "NaN", "score": -Infinity}\n```', False),
+        ('{"item": "NaN", "score": "NaN"}', True),
+        ('```json\n{"item": "NaN", "score": "Infinity"}\n```', True),
+        ('{"item": "NaN", "score": 42}', True),
+    ],
+)
+def test_json_lookup_agrees_with_json_validity(tmp_path, capsys, output, valid):
+    path = tmp_path / "prompttest.yaml"
+    path.write_text(
+        f"""prompt: Return one JSON object.
+provider: mock
+cases:
+  - name: check-json
+    response: {json.dumps(output)}
+    expect:
+      - json_has: {{item: "NaN"}}
+      - json_path: {{path: item, equals: "NaN"}}
+      - is_json: true
+      - json_schema: {{}}
+""",
+        encoding="utf-8",
+    )
+
+    exit_code = main(["run", str(path), "--reporter", "json"])
+    report = json.loads(capsys.readouterr().out)
+    row, = report["results"]
+    assert row["output"] == output
+    assert row["error"] is None
+    assert [(result["name"], result["passed"]) for result in row["assertions"]] == [
+        ("json_has", valid),
+        ("json_path", valid),
+        ("is_json", valid),
+        ("json_schema", valid),
+    ]
+    assert exit_code == (0 if valid else 1)
+
+
 @pytest.fixture
 def tagged_suite(tmp_path):
     path = tmp_path / "tests.yaml"
