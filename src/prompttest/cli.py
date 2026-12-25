@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from prompttest import __version__
+from prompttest.diff import diff_exit_code, diff_suites, render_diff
 from prompttest.errors import PromptTestError, SuiteLoadError
 from prompttest.interpolate import find_placeholders
 from prompttest.loader import discover_suite_files, load_suite, load_suites
@@ -133,6 +134,25 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     run_cmd.set_defaults(handler=_cmd_run)
 
+    diff_cmd = sub.add_parser(
+        "diff",
+        help="Compare two prompt templates on the same cases",
+    )
+    _add_path_args(diff_cmd)
+    diff_cmd.add_argument(
+        "--prompt-a",
+        required=True,
+        metavar="PATH|TEXT",
+        help="Baseline prompt: an existing file path, or the template itself",
+    )
+    diff_cmd.add_argument(
+        "--prompt-b",
+        required=True,
+        metavar="PATH|TEXT",
+        help="Candidate prompt: an existing file path, or the template itself",
+    )
+    diff_cmd.set_defaults(handler=_cmd_diff)
+
     lint_cmd = sub.add_parser(
         "lint",
         help="Validate suite files without calling a model",
@@ -225,6 +245,34 @@ def _cmd_run(args: argparse.Namespace) -> int:
         _write_report(result, args)
         print(summary_line(result))
     return result.exit_code
+
+
+def _load_template(raw: str, option: str) -> str:
+    """An existing file wins; anything else is an inline template."""
+    path = Path(raw)
+    try:
+        is_file = path.is_file()
+    except OSError:
+        is_file = False
+    if is_file:
+        try:
+            return path.read_text(encoding="utf-8")
+        except OSError as exc:
+            raise SuiteLoadError(f"{option}: cannot read {path}: {exc}") from exc
+    if not raw.strip():
+        raise SuiteLoadError(f"{option} must be a prompt file or a non-empty inline prompt")
+    return raw
+
+
+def _cmd_diff(args: argparse.Namespace) -> int:
+    suites = load_suites(_paths_or_cwd(args))
+    rows = diff_suites(
+        suites,
+        _load_template(args.prompt_a, "--prompt-a"),
+        _load_template(args.prompt_b, "--prompt-b"),
+    )
+    render_diff(rows)
+    return diff_exit_code(rows)
 
 
 def _write_report(result: RunResult, args: argparse.Namespace) -> None:
