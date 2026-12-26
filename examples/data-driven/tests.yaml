@@ -1,0 +1,9 @@
+name: support-tickets
+prompt_file: prompt.md
+provider:
+  name: mock
+cases:
+  - name: ticket-{id}
+    from: cases.jsonl
+    expect:
+      - equals: "{{expected}}"

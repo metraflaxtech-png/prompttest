@@ -16,7 +16,7 @@ def test_run_examples_passes():
 
 def test_lint_examples_passes(capsys):
     assert main(["lint", "examples"]) == 0
-    assert "2 file(s)" in capsys.readouterr().out
+    assert "3 file(s), 7 case(s)" in capsys.readouterr().out
 
 
 def test_is_boolean_runs_through_yaml_and_lint(tmp_path, capsys):
@@ -63,7 +63,7 @@ def test_quiet_examples_print_summary_only(capsys):
     assert main(["run", "examples", "--quiet"]) == 0
     lines = capsys.readouterr().out.strip().splitlines()
     assert len(lines) == 1
-    assert lines[0].startswith("5 passed in ")
+    assert lines[0].startswith("7 passed in ")
 
 
 def test_skip_reason_is_reported_without_failing_the_run(tmp_path, capsys):

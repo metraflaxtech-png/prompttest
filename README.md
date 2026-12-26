@@ -155,6 +155,8 @@ every case expanded from that JSONL or CSV file.
 
 ### Data-driven cases
 
+Try the [support ticket example](examples/data-driven/) with `prompttest run examples/data-driven`. Both rows share one assertion and run without an API key. Change the second mock `response` to `account` in `cases.jsonl` to see only `ticket-blank-export` fail.
+
 When many cases share the same assertions and only differ in variables (or a mock reply), load rows from a JSONL or CSV file. Paths are relative to the suite file.
 
 ```yaml
