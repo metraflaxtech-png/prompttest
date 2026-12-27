@@ -190,6 +190,8 @@ def _load_provider(raw: Any, path: Path) -> ProviderConfig:
         return ProviderConfig()
     if isinstance(raw, str):
         name = raw.strip()
+        if not name:
+            raise SuiteLoadError(f"{path}: `provider.name` must be a non-empty string")
         default_env = (
             "ANTHROPIC_API_KEY" if name.lower() in {"anthropic", "claude"} else "OPENAI_API_KEY"
         )
