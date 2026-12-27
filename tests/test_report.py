@@ -66,6 +66,24 @@ def test_quiet_does_not_change_other_reporters(reporter):
     assert quiet.getvalue() == normal.getvalue()
 
 
+@pytest.mark.parametrize("status", ["fail", "error"])
+@pytest.mark.parametrize(
+    ("output", "fence"),
+    [
+        ("ordinary output", "```"),
+        ('```json\n{"ready": true}\n```', "````"),
+        ("first ``` run\n`````\n# Still output\n", "``````"),
+    ],
+)
+def test_markdown_preserves_output_inside_one_fence(status, output, fence):
+    result = RunResult([
+        CaseResult(suite="suite", case="case", status=status, path="x.yaml", output=output)
+    ])
+    stream = StringIO()
+    render(result, "markdown", stream=stream)
+    assert stream.getvalue().endswith(f"\n{fence}text\n{output}\n{fence}\n")
+
+
 def test_pretty_and_junit_escape_special_characters():
     result = RunResult(
         [

@@ -312,9 +312,11 @@ def _md_escape(text: str) -> str:
     )
 
 
-def _md_fence_body(text: str) -> str:
-    """Neutralize triple backticks so payload cannot close a Markdown code fence early."""
-    return text.replace("```", "'''")
+def _md_output_block(text: str) -> str:
+    """Use a fence longer than any backtick run in the captured output."""
+    longest = max((len(run[0]) for run in re.finditer(r"`+", text)), default=0)
+    fence = "`" * max(3, longest + 1)
+    return f"\n{fence}text\n{text}\n{fence}\n"
 
 
 def render_markdown(result: RunResult, *, stream: TextIO | None = None) -> None:
@@ -354,19 +356,17 @@ def render_markdown(result: RunResult, *, stream: TextIO | None = None) -> None:
                     stream.write(f"\n### {_md_escape(item.case)} ({_md_escape(item.status.upper())})\n\n")
                     for message in messages:
                         stream.write(f"- {_md_escape(message)}\n")
-                if item.output is not None:
-                    stream.write(f"\n```text\n{_md_fence_body(item.output)}\n```\n")
             elif item.status == "error":
                 stream.write(f"\n### {_md_escape(item.case)} ({_md_escape(item.status.upper())})\n\n")
                 if item.error:
                     stream.write(f"- {_md_escape(item.error)}\n")
-                if item.output is not None:
-                    stream.write(f"\n```text\n{_md_fence_body(item.output)}\n```\n")
             elif item.status == "skip" and item.skip_reason:
                 stream.write(
                     f"\n### {_md_escape(item.case)} (SKIP)\n\n"
                     f"{_md_escape(item.skip_reason)}\n"
                 )
+            if item.status in {"fail", "error"} and item.output is not None:
+                stream.write(_md_output_block(item.output))
 
 
 def render(result: RunResult, reporter: str, *, stream: TextIO | None = None, verbose: bool = False, quiet: bool = False) -> None:

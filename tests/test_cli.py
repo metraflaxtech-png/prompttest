@@ -252,7 +252,7 @@ cases:
     assert "<script>" not in html
 
 
-def test_run_markdown_escapes_failures_and_output(tmp_path: Path, capsys):
+def test_run_markdown_escapes_failures_and_preserves_output(tmp_path: Path, capsys):
     suite = tmp_path / "tests.yaml"
     suite.write_text(
         """
@@ -275,7 +275,7 @@ cases:
     assert "broken \\| &lt;suite&gt; &amp; \\`ticks\\`" in md
     assert "case \\| &lt;name&gt; &amp; \\`code\\`" in md
     assert "equals:" in md
-    assert "```fence```" not in md
+    assert "\n````text\nbad | <tag> & ```fence```\n````\n" in md
 
     assert main(["run", str(tmp_path), "--reporter", "md"]) == 1
     assert "# prompttest report" in capsys.readouterr().out
