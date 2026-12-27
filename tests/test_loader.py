@@ -214,6 +214,18 @@ def test_discover_skips_venv_and_finds_named_files(tmp_path: Path):
     assert found == {"tests.yaml", "custom.prompttest.yaml"}
 
 
+def test_discover_only_skips_directories_below_the_search_root(tmp_path: Path):
+    project = tmp_path / "build" / "project"
+    suite = _write(project / "prompttest.yaml", "")
+    nested = _write(project / "build" / "tests.yaml", "")
+    _write(project / ".venv" / "tests.yaml", "")
+    _write(project / "src" / ".git" / "tests.yaml", "")
+
+    assert discover_suite_files([project]) == [suite]
+    assert discover_suite_files([project / "build"]) == [nested]
+    assert discover_suite_files([project, suite, nested]) == [suite, nested]
+
+
 def test_discover_reports_paths_from_one_shot_iterable(tmp_path: Path):
     first = tmp_path / "first"
     second = tmp_path / "second"

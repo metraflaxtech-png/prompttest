@@ -79,10 +79,13 @@ def discover_suite_files(paths: Iterable[Path]) -> list[Path]:
             continue
         if not path.is_dir():
             raise SuiteLoadError(f"Not a file or directory: {path}")
+        # Only check directories between the requested root and the filename.
+        root_depth = len(path.parts)
         for candidate in sorted(path.rglob("*")):
             if not candidate.is_file():
                 continue
-            if any(part in SKIP_DIR_NAMES for part in candidate.parts):
+            relative_dirs = candidate.parts[root_depth:-1]
+            if any(part in SKIP_DIR_NAMES for part in relative_dirs):
                 continue
             name = candidate.name
             if (
