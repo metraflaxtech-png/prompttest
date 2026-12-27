@@ -420,6 +420,57 @@ def test_lint_json_reports_suite_load_errors(tmp_path: Path, capsys, extra: list
     assert "Invalid YAML" in payload[0]["problem"]
 
 
+@pytest.mark.parametrize("exists", [False, True])
+def test_lint_json_reports_discovery_error_for_one_path(tmp_path: Path, capsys, exists: bool):
+    path = tmp_path / "project"
+    if exists:
+        path.mkdir()
+        problem = (
+            f"No suite files found under {path}. Looked for prompttest.yaml, tests.yaml, "
+            "or *.prompttest.yaml."
+        )
+    else:
+        problem = f"Path does not exist: {path}"
+
+    assert main(["lint", str(path)]) == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err == f"prompttest: {problem}\n"
+
+    assert main(["lint", str(path), "--format", "json"]) == 2
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    assert json.loads(captured.out) == [
+        {
+            "file": str(path),
+            "case": None,
+            "problem": problem,
+            "severity": "error",
+        }
+    ]
+
+
+def test_lint_json_reports_discovery_error_without_a_single_path(tmp_path: Path, capsys):
+    paths = [tmp_path / "first", tmp_path / "second"]
+    for path in paths:
+        path.mkdir()
+
+    assert main(["lint", *(str(path) for path in paths), "--format", "json"]) == 2
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    assert json.loads(captured.out) == [
+        {
+            "file": "",
+            "case": None,
+            "problem": (
+                f"No suite files found under {paths[0]}, {paths[1]}. "
+                "Looked for prompttest.yaml, tests.yaml, or *.prompttest.yaml."
+            ),
+            "severity": "error",
+        }
+    ]
+
+
 @pytest.mark.parametrize("bad_value", ["yaml", "JSON", ""])
 def test_lint_rejects_invalid_format(tmp_path: Path, capsys, bad_value: str):
     (tmp_path / "prompttest.yaml").write_text(
