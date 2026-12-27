@@ -303,7 +303,15 @@ def _print_lint_finding(finding: _LintFinding) -> None:
 
 
 def _cmd_lint(args: argparse.Namespace) -> int:
-    files = discover_suite_files(_paths_or_cwd(args))
+    paths = _paths_or_cwd(args)
+    try:
+        files = discover_suite_files(paths)
+    except SuiteLoadError as exc:
+        if args.output_format == "text":
+            raise
+        file = str(paths[0]) if len(paths) == 1 else ""
+        print(_lint_json_payload([_LintFinding("error", file, None, str(exc))]))
+        return 2
     pattern = args.name_filter
     errors: list[_LintFinding] = []
     warnings: list[_LintFinding] = []
