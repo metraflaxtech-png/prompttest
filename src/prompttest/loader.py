@@ -127,10 +127,13 @@ def load_suite(path: Path) -> Suite:
             f"{path}: suite file must be a YAML mapping at the top level"
         )
 
-    name = data.get("name") or path.parent.name or path.stem
-    if not isinstance(name, str) or not name.strip():
-        raise SuiteLoadError(f"{path}: `name` must be a non-empty string when set")
-    name = name.strip()
+    raw_name = data.get("name")
+    if raw_name is None:
+        name = path.parent.name or path.stem
+    else:
+        if not isinstance(raw_name, str) or not raw_name.strip():
+            raise SuiteLoadError(f"{path}: `name` must be a non-empty string when set")
+        name = raw_name.strip()
 
     prompt_template = _load_prompt(data, path)
     provider = _load_provider(data.get("provider"), path)

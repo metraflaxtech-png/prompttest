@@ -163,6 +163,43 @@ cases:
     assert suite.cases[0].vars == {"word": "hello"}
 
 
+@pytest.mark.parametrize("value", ["false", "0", "[]", "''", '""', "3.5", "{a: 1}"])
+def test_rejects_explicit_invalid_suite_name(tmp_path: Path, value):
+    path = _write(tmp_path / "prompttest.yaml", f"""
+name: {value}
+prompt: go
+cases:
+  - name: one
+    expect: []
+""")
+    with pytest.raises(SuiteLoadError, match="`name` must be a non-empty string"):
+        load_suite(path)
+
+
+@pytest.mark.parametrize("yaml_name,expected", [("'  my suite  '", "my suite"), ("demo", "demo")])
+def test_trims_valid_custom_suite_name(tmp_path: Path, yaml_name, expected):
+    path = _write(tmp_path / "prompttest.yaml", f"""
+name: {yaml_name}
+prompt: go
+cases:
+  - name: one
+    expect: []
+""")
+    assert load_suite(path).name == expected
+
+
+@pytest.mark.parametrize("name_line", ["", "name: null"])
+def test_defaults_suite_name_when_omitted_or_null(tmp_path: Path, name_line):
+    path = _write(tmp_path / "prompttest.yaml", f"""
+{name_line}
+prompt: go
+cases:
+  - name: one
+    expect: []
+""")
+    assert load_suite(path).name == tmp_path.name
+
+
 def test_rejects_both_prompt_and_prompt_file(tmp_path: Path):
     path = _write(
         tmp_path / "tests.yaml",
