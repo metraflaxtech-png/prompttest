@@ -49,6 +49,19 @@ cases:
     assert load_suite(path).provider.timeout == expected
 
 
+@pytest.mark.parametrize("provider", ['""', "'   '"])
+def test_blank_provider_shorthand_is_rejected(tmp_path, provider):
+    path = _write(tmp_path / "tests.yaml", f"""
+prompt: go
+provider: {provider}
+cases:
+  - name: one
+    expect: []
+""")
+    with pytest.raises(SuiteLoadError, match=r"provider\.name.*non-empty"):
+        load_suite(path)
+
+
 @pytest.mark.parametrize("value", [".nan", ".inf", "-.inf", "'not-a-number'", "true", "false"])
 def test_provider_temperature_requires_finite_number(tmp_path, value):
     path = _write(tmp_path / "tests.yaml", f"""
