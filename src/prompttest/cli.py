@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from prompttest import __version__
+from prompttest.assertions import KNOWN_ASSERTIONS
 from prompttest.errors import PromptTestError, SuiteLoadError
 from prompttest.interpolate import find_placeholders
 from prompttest.loader import discover_suite_files, load_suite, load_suites
@@ -327,8 +328,10 @@ def _cmd_lint(args: argparse.Namespace) -> int:
             if pattern is not None and not case_matches_filter(case.name, pattern):
                 continue
             case_count += 1
+            if case.skip:
+                continue
             missing = sorted(name for name in placeholders if name not in case.vars)
-            if missing and not case.skip:
+            if missing:
                 errors.append(
                     _LintFinding(
                         "error",
@@ -338,7 +341,17 @@ def _cmd_lint(args: argparse.Namespace) -> int:
                         f"variable{'s' if len(missing) != 1 else ''}: {', '.join(missing)}",
                     )
                 )
-            if suite.provider.name.strip().lower() == "mock" and not case.skip:
+            for item in case.expect:
+                if not isinstance(item, dict):
+                    continue
+                for name in item:
+                    if name not in KNOWN_ASSERTIONS:
+                        errors.append(
+                            _LintFinding(
+                                "error", str(path), case.name, f"has unknown assertion {name!r}"
+                            )
+                        )
+            if suite.provider.name.strip().lower() == "mock":
                 has_response = (
                     case.response is not None
                     or case.name in suite.provider.responses
