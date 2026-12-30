@@ -483,7 +483,6 @@ def _load_cases(raw: Any, path: Path, *, default_repeat: int = 1,
             base_variables = {}
         if not isinstance(base_variables, dict):
             raise SuiteLoadError(f"{loc}: vars must be a mapping")
-        base_variables = _expand_env_in(base_variables, path, f"{loc}: vars")
 
         expect = item.get("expect")
         if expect is None:

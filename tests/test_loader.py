@@ -666,3 +666,27 @@ def test_csv_parse_error_reports_record_start(tmp_path, csv_data, line):
     with pytest.raises(SuiteLoadError) as exc:
         load_suite(path)
     assert f"Cannot read external cases file {source}:{line}:" in str(exc.value)
+
+
+def test_expand_merged_case_variables_once(tmp_path, monkeypatch):
+    monkeypatch.setenv("PT_SNIPPET", "echo ${PT_DEMO}")
+    monkeypatch.delenv("PT_DEMO", raising=False)
+    _write(tmp_path / "rows.jsonl", '{"snippet": "${PT_SNIPPET}", "source": "row"}\n')
+    suite = load_suite(
+        _write(
+            tmp_path / "suite.yaml",
+            """
+prompt: '{{snippet}}'
+cases:
+  - name: inline
+    vars: {snippet: '${PT_SNIPPET}', source: case}
+    expect: [{equals: done}]
+  - name: external
+    from: rows.jsonl
+    vars: {source: case}
+    expect: [{equals: done}]
+""",
+        )
+    )
+    inline, external = suite.cases
+    assert inline.vars == external.vars == {"snippet": "echo ${PT_DEMO}", "source": "case"}
