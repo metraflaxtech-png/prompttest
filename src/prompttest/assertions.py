@@ -470,7 +470,9 @@ def _max_line_length(output: str, value: Any) -> AssertionResult:
 
 
 def _not_empty(output: str, value: Any) -> AssertionResult:
-    should_be_nonempty = bool(value)
+    if not isinstance(value, bool):
+        return AssertionResult("not_empty", False, "not_empty requires a boolean (true or false)")
+    should_be_nonempty = value
     empty = output.strip() == ""
     if should_be_nonempty and empty:
         return AssertionResult("not_empty", False, "output was empty")

@@ -157,10 +157,16 @@ def test_length_and_word_counts():
     _fail("max_words", "one two three", 2)
 
 
+@pytest.mark.parametrize("value", ["false", "true", None, 0, 1, [], {}])
+def test_not_empty_requires_boolean(value):
+    _fail("not_empty", "nonempty", value, match="boolean")
+
+
 def test_not_empty_and_one_of():
     _ok("not_empty", "x", True)
     _fail("not_empty", "  ", True, match="empty")
     _ok("not_empty", "   ", False)
+    _fail("not_empty", "nonempty", False)
     _ok("one_of", " bug ", ["bug", "feature"])
     _fail("one_of", "other", ["bug", "feature"], match="one of")
 
