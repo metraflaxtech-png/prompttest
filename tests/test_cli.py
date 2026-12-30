@@ -300,6 +300,53 @@ cases:
     assert "missing template variable: name" in err
 
 
+def test_lint_reports_unknown_assertion_in_text_and_json(tmp_path: Path, capsys):
+    path = tmp_path / "suite.yaml"
+    path.write_text(
+        """prompt: ping
+cases:
+  - name: typo
+    response: pong
+    expect: [{equals: pong, contians: pong}]
+""",
+        encoding="utf-8",
+    )
+    assert main(["lint", str(path)]) == 2
+    assert "case 'typo' has unknown assertion 'contians'" in capsys.readouterr().err
+
+    assert main(["lint", "--format", "json", str(path)]) == 2
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    assert json.loads(captured.out) == [
+        {
+            "file": str(path),
+            "case": "typo",
+            "problem": "has unknown assertion 'contians'",
+            "severity": "error",
+        }
+    ]
+
+
+def test_lint_checks_only_selected_assertion_names(tmp_path: Path, capsys):
+    path = tmp_path / "suite.yaml"
+    path.write_text(
+        """prompt: ping
+cases:
+  - name: selected
+    response: pong
+    expect: [{contains: ping, max_chars: 2}]
+  - name: other
+    response: pong
+    expect: [{contians: pong}]
+""",
+        encoding="utf-8",
+    )
+    assert main(["lint", str(path), "--filter", "selected", "--format", "json"]) == 0
+    assert json.loads(capsys.readouterr().out) == []
+    assert main(["lint", str(path), "--filter", "other"]) == 2
+    assert "case 'other' has unknown assertion 'contians'" in capsys.readouterr().err
+
+
 def test_lint_json_matches_text_findings(tmp_path: Path, capsys):
     path = tmp_path / "prompttest.yaml"
     path.write_text(

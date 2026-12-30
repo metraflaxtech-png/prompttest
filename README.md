@@ -359,7 +359,7 @@ When you pass a directory, prompttest searches it (skipping `.git`, virtualenvs,
 
 Exit codes: `0` all cases passed (skipped cases are allowed), `1` one or more assertions failed, `2` a suite failed to load or a case errored (missing variable, missing mock response, API error).
 
-`prompttest lint` also checks that every `{{variable}}` is present in each case's `vars`, and warns if a mock case has no canned response.
+`prompttest lint` checks for missing `{{variable}}` values in each case's `vars` and unknown assertion names in `expect` without running the assertions. It warns if a mock case has no canned response.
 
 `prompttest lint --format json` prints the same findings as one JSON array on stdout instead of text. Each item has `file`, `case` (null when a suite fails to load), `problem`, and `severity` (`error` or `warning`); a clean run prints `[]`. Exit codes are unchanged: `0` when clean (warnings included), `2` when there are errors.
 
